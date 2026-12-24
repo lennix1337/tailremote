@@ -55,12 +55,16 @@ final class ViewerWindowTests: XCTestCase {
         XCTAssertEqual(pasteboard.string(forType: .string), "do PC ✓")
     }
 
-    func testClipboardImageKeepsItsBytes() async throws {
+    private func samplePNG() throws -> Data {
         let bitmap = try XCTUnwrap(NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: 2, pixelsHigh: 2, bitsPerSample: 8, samplesPerPixel: 4,
             hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
         ))
-        let png = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+        return try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+    }
+
+    func testClipboardImageKeepsItsBytes() async throws {
+        let png = try samplePNG()
         pasteboard.clearContents()
         pasteboard.setData(png, forType: .png)
         let webView = await page()
@@ -69,6 +73,65 @@ final class ViewerWindowTests: XCTestCase {
         return (await item.getType('image/png')).size;
         """, in: webView)
         XCTAssertEqual(size as? Int, png.count)
+    }
+
+    private func writeImage(_ data: Data, in webView: WKWebView) async throws -> String? {
+        try await run("""
+        const bytes = Uint8Array.from(atob('\(data.base64EncodedString())'), (c) => c.charCodeAt(0));
+        const blob = Promise.resolve(new Blob([bytes], { type: 'image/png' }));
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          return 'written';
+        } catch (error) { return String(error?.message ?? error); }
+        """, in: webView) as? String
+    }
+
+    func testClipboardImageWriteReachesMacApps() async throws {
+        let png = try samplePNG()
+        let result = try await writeImage(png, in: await page())
+        XCTAssertEqual(result, "written")
+        XCTAssertEqual(pasteboard.data(forType: .png), png)
+        XCTAssertEqual(NSImage(pasteboard: pasteboard)?.representations.first?.pixelsWide, 2)
+    }
+
+    func testClipboardImageWriteRefusalsKeepThePasteboard() async throws {
+        pasteboard.clearContents()
+        pasteboard.setString("kept", forType: .string)
+        let png = try samplePNG()
+        let tiff = try XCTUnwrap(NSBitmapImageRep(data: png)?.tiffRepresentation)
+        for (webView, data) in [
+            (await page(allowedHost: "other.test"), png),
+            (await page(active: false), png),
+            (await page(), tiff),
+            (await page(), Data("not an image".utf8))
+        ] {
+            let result = try await writeImage(data, in: webView)
+            XCTAssertNotEqual(result, "written")
+            XCTAssertEqual(pasteboard.string(forType: .string), "kept")
+        }
+    }
+
+    func testClipboardImagesAreBounded() throws {
+        let png = try samplePNG()
+        XCTAssertEqual(ViewerClipboard.png(fromBase64: png.base64EncodedString(), maxBytes: png.count), png)
+        XCTAssertNil(ViewerClipboard.png(fromBase64: png.base64EncodedString(), maxBytes: png.count - 1))
+        pasteboard.clearContents()
+        pasteboard.setData(png, forType: .png)
+        XCTAssertNotNil(ViewerClipboard.contents(of: pasteboard, maxImageBytes: png.count))
+        XCTAssertNil(ViewerClipboard.contents(of: pasteboard, maxImageBytes: png.count - 1))
+    }
+
+    /// Finder adds the file's icon, which the pasteboard also offers as an image.
+    func testCopiedFilesAreNotReadAsTheirIcon() throws {
+        let icon = try Data(contentsOf: URL(fileURLWithPath:
+            "/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/GenericDocumentIcon.icns"))
+        let icns = NSPasteboard.PasteboardType("com.apple.icns")
+        pasteboard.declareTypes([.fileURL, .string, icns], owner: nil)
+        pasteboard.setString("file:///etc/hosts", forType: .fileURL)
+        pasteboard.setString("hosts", forType: .string)
+        pasteboard.setData(icon, forType: icns)
+        XCTAssertNotNil(pasteboard.data(forType: .tiff))
+        XCTAssertEqual(ViewerClipboard.contents(of: pasteboard), ["text/plain": "hosts"])
     }
 
     func testClipboardRefusesOtherOriginsAndUnfocusedWindows() async throws {

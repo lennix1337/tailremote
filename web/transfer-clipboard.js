@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { copyTextViaExecCommand, extractClipboardData, hasHtmlMedia, mimeToExt } from './clipboard-data.js';
+import { CLIPBOARD_IMAGE_TIMEOUT_MS, canWriteClipboardImage, fetchClipboardImage, writeClipboardImage } from './clipboard-image.js';
 import { t } from './i18n.js';
 import { formatBytes, uploadPastedFiles } from './transfer-queue.js';
 
@@ -606,6 +607,51 @@ export function installClipboard({
     }
   }
 
+  async function applyRemoteClipboardImage(version, sessKey, fromUserGesture = false) {
+    if (!canWriteClipboardImage()) return;
+    const isCurrent = () => activeSessionKey() === sessKey && version === remoteClipboardVersion;
+    const offerCopy = () => {
+      clipboardToastActive = true;
+      showTransferToast(t('transfer.copiedOn', { name: getHostName() }), {
+        actionLabel: t('transfer.copy'),
+        onAction: () => {
+          clearActiveClipboardToast(true);
+          if (isCurrent()) void applyRemoteClipboardImage(version, sessKey, true);
+        },
+        autoHideMs: 8000,
+      });
+    };
+    if (!fromUserGesture && (document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus()))) {
+      offerCopy();
+      return;
+    }
+    const link = linkAbort(null, CLIPBOARD_IMAGE_TIMEOUT_MS);
+    clipboardGetAbort = link.controller;
+    let fetchError = null;
+    const image = fetchClipboardImage(link.controller.signal).then((blob) => {
+      if (!isCurrent()) throw new Error(t('transfer.cancelled'));
+      return blob;
+    });
+    image.catch((err) => { fetchError = link.isTimedOut() ? new Error(t('transfer.networkError')) : err; });
+    try {
+      await writeClipboardImage(image);
+    } catch (err) {
+      if (!isCurrent()) return;
+      if (!fetchError && !fromUserGesture) offerCopy();
+      else showTransferToast((fetchError || err).message, { autoHideMs: 4000 });
+      return;
+    } finally {
+      link.cleanup();
+      if (clipboardGetAbort === link.controller) clipboardGetAbort = null;
+    }
+    // Browsers may re-encode the image, so the signature comes from what the clipboard now holds.
+    const local = await readLocalClipboard();
+    if (!local || !isCurrent()) return;
+    remoteOwnsClipboard = false;
+    leftSinceRemoteOwnership = false;
+    lastLocalSig = local.sig;
+  }
+
   function scheduleClipboardGet(sessKey) {
     const cur = sessKey || activeSessionKey();
     if (!cur) return Promise.resolve();
@@ -657,6 +703,7 @@ export function installClipboard({
     if (!sessKey) return;
     if (msg.type === 'clipboard-rich') {
       claimRemoteOwnership({ clearEchoes: true });
+      if (msg.image) await applyRemoteClipboardImage(remoteClipboardVersion, sessKey);
       return;
     }
     if (msg.type === 'clipboard-text') {

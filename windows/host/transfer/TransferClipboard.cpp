@@ -171,9 +171,6 @@ struct DecodedClipboardImage {
     UINT pngFormat = 0;
 };
 
-constexpr size_t kMaxEncodedClipboardImageBytes = 32u * 1024u * 1024u;
-constexpr uint64_t kMaxDecodedClipboardImageBytes = 64u * 1024u * 1024u;
-
 bool isImageExtension(const std::wstring& path) {
     auto ext = fs::extension(path);
     for (auto& ch : ext) ch = static_cast<wchar_t>(std::towlower(ch));
@@ -235,9 +232,8 @@ DecodedClipboardImage prepareClipboardImage(const std::wstring& path) {
     ComPtr<IWICBitmapFrameDecode> frame;
     if (FAILED(decoder->GetFrame(0, &frame))) return out;
     UINT w = 0, h = 0;
-    if (FAILED(frame->GetSize(&w, &h)) || w == 0 || h == 0 || w > 16384 || h > 16384) return out;
+    if (FAILED(frame->GetSize(&w, &h)) || !isClipboardImageSizeAllowed(w, h)) return out;
     const uint64_t pixelBytes = static_cast<uint64_t>(w) * static_cast<uint64_t>(h) * 4u;
-    if (pixelBytes > kMaxDecodedClipboardImageBytes) return out;
 
     ComPtr<IWICFormatConverter> converter;
     if (FAILED(factory->CreateFormatConverter(&converter))) return out;
@@ -305,8 +301,25 @@ void appendLE64(std::vector<uint8_t>& out, uint64_t v) {
     appendLE32(out, static_cast<uint32_t>(v >> 32));
 }
 
-std::vector<uint8_t> makeClipboardRichFrame() {
+// The second byte tells the viewer that GET /api/clipboard/image can deliver the content.
+std::vector<uint8_t> makeClipboardRichFrame(bool hasExportableImage = false) {
+    if (hasExportableImage) return {0x15u, 0x01u};
     return {0x15u};
+}
+
+UINT availablePngFormat() {
+    static const UINT kFormats[] = {RegisterClipboardFormatW(L"PNG"), RegisterClipboardFormatW(L"image/png")};
+    for (UINT format : kFormats) {
+        if (format != 0 && IsClipboardFormatAvailable(format)) return format;
+    }
+    return 0;
+}
+
+// Cells and formatted text also offer a picture of themselves; those stay on the host as before.
+bool clipboardHasExportableImage() {
+    return !IsClipboardFormatAvailable(CF_UNICODETEXT) &&
+           (availablePngFormat() != 0 || IsClipboardFormatAvailable(CF_BITMAP) ||
+            IsClipboardFormatAvailable(CF_DIB) || IsClipboardFormatAvailable(CF_DIBV5));
 }
 
 } // namespace
@@ -351,6 +364,38 @@ std::string Transfer::clipboardText() const {
         return {};
     }
     return text;
+}
+
+ClipboardImageStatus Transfer::clipboardImagePng(std::string& out) const {
+    out.clear();
+    HBITMAP copy = nullptr;
+    {
+        auto clip = acquireClipboard(clipboardMutex_);
+        if (!clip) return ClipboardImageStatus::Failed;
+        if (isConcealedClipboard() || !clipboardHasExportableImage()) return ClipboardImageStatus::None;
+        if (const UINT format = availablePngFormat()) {
+            if (HANDLE h = GetClipboardData(format)) {
+                const size_t size = GlobalSize(h);
+                if (size > kMaxEncodedClipboardImageBytes) return ClipboardImageStatus::TooLarge;
+                if (const void* data = GlobalLock(h)) {
+                    if (isPng(data, size)) out.assign(static_cast<const char*>(data), size);
+                    GlobalUnlock(h);
+                }
+                if (!out.empty()) return ClipboardImageStatus::Ok;
+            }
+        }
+        // Windows converts CF_DIB and CF_DIBV5 to CF_BITMAP on request.
+        auto bitmap = static_cast<HBITMAP>(GetClipboardData(CF_BITMAP));
+        BITMAP info{};
+        if (!bitmap || GetObjectW(bitmap, sizeof(info), &info) == 0) return ClipboardImageStatus::Failed;
+        if (!isClipboardImageSizeAllowed(info.bmWidth, info.bmHeight)) return ClipboardImageStatus::TooLarge;
+        // Encoding takes long enough that other apps must not wait for the clipboard meanwhile.
+        copy = static_cast<HBITMAP>(CopyImage(bitmap, IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION));
+    }
+    if (!copy) return ClipboardImageStatus::Failed;
+    const auto status = encodeBitmapPng(copy, out);
+    DeleteObject(copy);
+    return status;
 }
 
 bool Transfer::setClipboardText(const std::string& text, std::string* err) {
@@ -670,6 +715,8 @@ std::optional<std::vector<uint8_t>> Transfer::pollClipboard() {
         (kFmtImagePng != 0 && IsClipboardFormatAvailable(kFmtImagePng)) ||
         (kFmtImageJpeg != 0 && IsClipboardFormatAvailable(kFmtImageJpeg));
 
+    const bool exportableImage = hasImage && clipboardHasExportableImage();
+
     bool htmlHasMedia = false;
     if (!hasImage && kFmtHtml != 0 && IsClipboardFormatAvailable(kFmtHtml)) {
         if (HANDLE h = GetClipboardData(kFmtHtml)) {
@@ -719,7 +766,7 @@ std::optional<std::vector<uint8_t>> Transfer::pollClipboard() {
     }
 
     if (hasImage || htmlHasMedia || textTooLarge || (formatCount > 0 && !hasText)) {
-        return makeClipboardRichFrame();
+        return makeClipboardRichFrame(exportableImage);
     }
 
     if (hasText && text.size() <= kMaxClipboardTextBytes) {

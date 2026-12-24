@@ -1,4 +1,5 @@
 #include "transfer/DropTargetProbe.h"
+#include "transfer/TransferInternal.h"
 #include "HostInternal.h"
 #include "I18n.h"
 #include "Service.h"
@@ -406,6 +407,17 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
         auto doc = MutJsonDoc::object();
         doc.root().set("text", transfer.clipboardText());
         reply(res, doc);
+    });
+    srv.Get("/api/clipboard/image", [&](const Req&, Res& res){
+        using Status = transfer_detail::ClipboardImageStatus;
+        std::string png;
+        switch (transfer.clipboardImagePng(png)) {
+        case Status::Ok: return res.set_content(std::move(png), "image/png");
+        case Status::None: return replyError(res, "The clipboard has no image.", 404);
+        case Status::TooLarge: return replyError(res, "Clipboard image is too large.", 413);
+        case Status::Failed: break;
+        }
+        replyError(res, "Could not read the clipboard image.", 500);
     });
     srv.Post("/api/clipboard", [&](const Req& r, Res& res){
         auto bodyDoc = parseBody(r.body);

@@ -143,6 +143,7 @@ add_library(host STATIC
   host/transfer/Transfer.cpp
   host/transfer/TransferClipboard.cpp
   host/transfer/TransferClipboardBridge.cpp
+  host/transfer/TransferClipboardImage.cpp
   host/DirectNetwork.cpp
   host/mdns/DirectMdns.cpp
   host/Firewall.cpp
@@ -272,6 +273,10 @@ if(TAILREMOTE_BUILD_TESTS)
   target_link_libraries(test_transfer_download PRIVATE host)
   add_test(NAME test_transfer_download COMMAND test_transfer_download)
 
+  add_executable(test_clipboard_image tests/test_clipboard_image.cpp)
+  target_link_libraries(test_clipboard_image PRIVATE host)
+  add_test(NAME test_clipboard_image COMMAND test_clipboard_image)
+
   add_executable(test_privileged_boundaries tests/test_privileged_boundaries.cpp)
   target_link_libraries(test_privileged_boundaries PRIVATE host)
   add_test(NAME test_privileged_boundaries COMMAND test_privileged_boundaries)
@@ -285,7 +290,7 @@ if(TAILREMOTE_BUILD_TESTS)
   add_test(NAME test_wgc_seh COMMAND test_wgc_seh)
 
   if(MSVC)
-    foreach(_tv_test test_json test_capture_fit test_software_pipeline test_encoder_async test_transfer_path test_miniqr test_tailopus test_lzma_bcj test_wake_on_lan test_direct_network test_input test_tailnet_serve test_session_bitrate test_transfer_download test_privileged_boundaries test_peers_auth test_wgc_seh)
+    foreach(_tv_test test_json test_capture_fit test_software_pipeline test_encoder_async test_transfer_path test_miniqr test_tailopus test_lzma_bcj test_wake_on_lan test_direct_network test_input test_tailnet_serve test_session_bitrate test_transfer_download test_clipboard_image test_privileged_boundaries test_peers_auth test_wgc_seh)
       target_compile_options(${_tv_test} PRIVATE /utf-8)
     endforeach()
   endif()
