@@ -1,7 +1,7 @@
 name: Upstream release watch
 
-# Opens an issue, assigned to the fork's owner, when upstream publishes a release this fork does not have yet,
-# then comments whether it merges and passes the tests. The notice does not wait for a macOS runner.
+# Opens an issue, assigned to the fork's owner, when upstream publishes a release this fork does not have yet.
+# The update script runs the tests on the Mac before it installs, so this needs no macOS runner.
 on:
   schedule:
     - cron: "17 11 * * *"
@@ -22,15 +22,12 @@ jobs:
     if: github.repository != 'LewisOrton/tailremote'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    outputs:
-      issue: ${{ steps.find.outputs.issue }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Report a new release
-        id: find
         run: |
           tag=$(gh release view --repo LewisOrton/tailremote --json tagName --jq .tagName)
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected tag: $tag"; exit 1; }
@@ -41,35 +38,15 @@ jobs:
             echo "Nothing new: $tag"
             exit 0
           fi
-          url=$(gh issue create --title "$title" --assignee "$GITHUB_REPOSITORY_OWNER" --body "[Release notes](https://github.com/LewisOrton/tailremote/releases/tag/$tag)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git merge --no-commit --no-ff "$tag"; then
+            result="Merges without conflicts."
+          else
+            result="Conflicts with this fork and needs a manual merge: $(git diff --name-only --diff-filter=U | paste -sd ' ' -)"
+          fi
+          gh issue create --title "$title" --assignee "$GITHUB_REPOSITORY_OWNER" --body "[Release notes](https://github.com/LewisOrton/tailremote/releases/tag/$tag)
 
           Update this Mac: \`./scripts/update-from-upstream.sh --install\`
 
-          The merge and test result follows as a comment.")
-          echo "issue=${url##*/}" >> "$GITHUB_OUTPUT"
-
-  try-merge:
-    needs: notify
-    if: needs.notify.outputs.issue
-    runs-on: macos-15
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Merge, test and comment
-        env:
-          ISSUE: ${{ needs.notify.outputs.issue }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          code=0
-          ./scripts/update-from-upstream.sh --check || code=$?
-          case "$code" in
-            0) result="Merges cleanly and passes the tests." ;;
-            3) result="Conflicts with this fork and needs a manual merge." ;;
-            4) result="Merges, but the build or tests fail." ;;
-            *) result="The check itself failed (exit $code)." ;;
-          esac
-          gh issue comment "$ISSUE" --body "$result [Log]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+          $result"
