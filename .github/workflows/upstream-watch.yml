@@ -1,0 +1,63 @@
+name: Upstream release watch
+
+# Opens an issue, assigned to the fork's owner, when upstream publishes a release this fork does not have yet.
+on:
+  schedule:
+    - cron: "17 11 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: upstream-watch
+
+jobs:
+  watch:
+    if: github.repository != 'LewisOrton/tailremote'
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Find a new release
+        id: find
+        run: |
+          tag=$(gh release view --repo LewisOrton/tailremote --json tagName --jq .tagName)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected tag: $tag"; exit 1; }
+          title="TailRemote $tag available"
+          git fetch --quiet --no-tags https://github.com/LewisOrton/tailremote.git "refs/tags/$tag:refs/tags/$tag" || true
+          known=$(gh issue list --state all --limit 200 --json title --jq "any(.[]; .title == \"$title\")")
+          if git merge-base --is-ancestor "$tag" HEAD || [[ "$known" == true ]]; then
+            echo "Nothing new: $tag"
+          else
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+            echo "title=$title" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Try the merge and report
+        if: steps.find.outputs.tag
+        env:
+          TAG: ${{ steps.find.outputs.tag }}
+          TITLE: ${{ steps.find.outputs.title }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          code=0
+          ./scripts/update-from-upstream.sh --check || code=$?
+          case "$code" in
+            0) result="Merges cleanly and passes the tests." ;;
+            3) result="Conflicts with this fork and needs a manual merge." ;;
+            4) result="Merges, but the build or tests fail." ;;
+            *) exit "$code" ;;
+          esac
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh issue create --title "$TITLE" --assignee "$GITHUB_REPOSITORY_OWNER" --body "$result
+
+          Update this Mac: \`./scripts/update-from-upstream.sh --install\`
+
+          [Release notes](https://github.com/LewisOrton/tailremote/releases/tag/$TAG) · [Test log]($run)"
