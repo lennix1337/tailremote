@@ -1,4 +1,6 @@
 import AppKit
+import ImageIO
+import UniformTypeIdentifiers
 import WebKit
 
 /// One native window per desktop, in place of the browser that upstream's `openViewerURL` launches.
@@ -74,6 +76,8 @@ struct ViewerText {
 @MainActor
 final class ViewerClipboard: NSObject, WKScriptMessageHandlerWithReply {
     static let handlerName = "clipboard"
+    /// The Windows host's limit for an encoded clipboard image.
+    static let maxImageBytes = 32 * 1024 * 1024
     static let script = """
     (() => {
       const call = (op, text) => webkit.messageHandlers.clipboard.postMessage({ op, text });
@@ -90,6 +94,16 @@ final class ViewerClipboard: NSObject, WKScriptMessageHandlerWithReply {
         read: async () => {
           const parts = await call('read');
           return Object.keys(parts).length ? [item(parts)] : [];
+        },
+        write: async ([item]) => {
+          const blob = await item.getType('image/png');
+          const url = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(blob);
+          });
+          await call('writeImage', url.slice(url.indexOf(',') + 1));
         },
       } });
     })();
@@ -120,19 +134,39 @@ final class ViewerClipboard: NSObject, WKScriptMessageHandlerWithReply {
             guard let text = body?["text"] as? String else { return (nil, "Missing text") }
             pasteboard.clearContents()
             return pasteboard.setString(text, forType: .string) ? (true, nil) : (nil, "Clipboard write failed")
+        case "writeImage":
+            guard let base64 = body?["text"] as? String, let png = Self.png(fromBase64: base64) else {
+                return (nil, "The image is damaged or larger than 32 MB")
+            }
+            pasteboard.clearContents()
+            return pasteboard.setData(png, forType: .png) ? (true, nil) : (nil, "Clipboard write failed")
         case "read":
-            return (contents(), nil)
+            guard let parts = Self.contents(of: pasteboard) else { return (nil, "The image is larger than 32 MB") }
+            return (parts, nil)
         default:
             return (nil, "Unknown clipboard operation")
         }
     }
 
-    private func contents() -> [String: String] {
+    static func png(fromBase64 base64: String, maxBytes: Int = maxImageBytes) -> Data? {
+        guard base64.utf8.count <= (maxBytes + 2) / 3 * 4,
+              let data = Data(base64Encoded: base64), data.count <= maxBytes,
+              let source = CGImageSourceCreateWithData(data as CFData, nil),
+              CGImageSourceGetType(source) as String? == UTType.png.identifier,
+              CGImageSourceGetCount(source) > 0 else { return nil }
+        return data
+    }
+
+    /// Returns nil when the image exceeds the limit.
+    static func contents(of pasteboard: NSPasteboard, maxImageBytes: Int = maxImageBytes) -> [String: String]? {
         var parts: [String: String] = [:]
         parts["text/plain"] = pasteboard.string(forType: .string)
         parts["text/html"] = pasteboard.string(forType: .html)
+        // A copied file carries its icon as an image; the file itself reaches the page through the paste event.
+        guard pasteboard.types?.contains(.fileURL) != true else { return parts }
         let png = pasteboard.data(forType: .png) ?? pasteboard.data(forType: .tiff)
             .flatMap { NSBitmapImageRep(data: $0)?.representation(using: .png, properties: [:]) }
+        guard (png?.count ?? 0) <= maxImageBytes else { return nil }
         parts["image/png"] = png?.base64EncodedString()
         return parts
     }

@@ -80,7 +80,7 @@ export function decodeHostMessage(data) {
     return { type: 'sas-result', ok: bytes[1] !== 0 };
   }
   if (op === BIN_CLIPBOARD_RICH) {
-    return { type: 'clipboard-rich' };
+    return len > 1 && bytes[1] === 1 ? { type: 'clipboard-rich', image: true } : { type: 'clipboard-rich' };
   }
   if (op === BIN_HOST_UPDATE) {
     if (len < 9) return null;

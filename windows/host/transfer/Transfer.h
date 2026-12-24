@@ -9,6 +9,8 @@
 #include <vector>
 
 namespace tv {
+namespace transfer_detail { enum class ClipboardImageStatus; }
+
 class Transfer {
 public:
     static constexpr size_t kMaxClipboardTextBytes = 2 * 1024 * 1024;
@@ -36,6 +38,7 @@ public:
     explicit Transfer(const std::wstring& fixtureDirectory = {});
     void syncSequence();
     std::string clipboardText() const;
+    transfer_detail::ClipboardImageStatus clipboardImagePng(std::string& out) const;
     bool setClipboardText(const std::string& text, std::string* err = nullptr);
     bool setClipboardHtml(const std::string& html, const std::string& text = {}, std::string* err = nullptr);
     bool setClipboardFiles(const std::vector<std::string>& filenames, std::string* err = nullptr);
