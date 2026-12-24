@@ -232,4 +232,8 @@ final class ViewerWindowTests: XCTestCase {
         XCTAssertFalse(ViewerNSWindow.isFullScreenShortcut(try event(.command)))
         XCTAssertFalse(ViewerNSWindow.isFullScreenShortcut(try event([.command, .control, .shift])))
     }
+
+    func testTheRefreshRateSwitchStillExistsInWebKit() {
+        XCTAssertTrue(WKPreferences().allowFullRefreshRate())
+    }
 }

@@ -221,6 +221,7 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
         )
         self.window = window
         let configuration = WKWebViewConfiguration()
+        configuration.preferences.allowFullRefreshRate()
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.userContentController.addUserScript(
             WKUserScript(source: Self.videoScript, injectionTime: .atDocumentStart, forMainFrameOnly: true)
@@ -465,5 +466,25 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
         webView.configuration.userContentController.removeAllScriptMessageHandlers()
         onClose()
         ViewerWindows.hideDockIconIfNoWindows(closing: window)
+    }
+}
+
+extension WKPreferences {
+    /// WebKit holds page updates near 60 Hz, and near 30 Hz in Low Power Mode, so the viewer would never ask the
+    /// host for more than 60 fps. Safari offers the same switch, but WKWebView only has it as a private feature.
+    @discardableResult
+    func allowFullRefreshRate() -> Bool {
+        let list = NSSelectorFromString("_features")
+        let set = NSSelectorFromString("_setEnabled:forFeature:")
+        guard WKPreferences.responds(to: list), responds(to: set),
+              let features = WKPreferences.perform(list)?.takeUnretainedValue() as? [NSObject],
+              let feature = features.first(where: {
+                  $0.responds(to: NSSelectorFromString("key"))
+                      && $0.value(forKey: "key") as? String == "PreferPageRenderingUpdatesNear60FPSEnabled"
+              })
+        else { return false }
+        typealias SetEnabled = @convention(c) (AnyObject, Selector, Bool, AnyObject) -> Void
+        unsafeBitCast(method(for: set), to: SetEnabled.self)(self, set, false, feature)
+        return true
     }
 }
