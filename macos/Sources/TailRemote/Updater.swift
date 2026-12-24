@@ -79,7 +79,9 @@ final class AppUpdater {
     var activeCancel: (() -> Void)?
 
     private func resolveInstalledApp() -> InstalledAppBundle? {
-        InstalledAppBundle.resolve(executableURL: executableURLProvider())
+        // An upstream release would replace this fork's app, so its bundle opts out.
+        guard Bundle.main.object(forInfoDictionaryKey: "TailRemoteUpdatesDisabled") as? Bool != true else { return nil }
+        return InstalledAppBundle.resolve(executableURL: executableURLProvider())
     }
 
     private func requireInstalledApp() throws -> InstalledAppBundle {

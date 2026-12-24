@@ -1,0 +1,418 @@
+import AppKit
+import WebKit
+
+/// One native window per desktop, in place of the browser that upstream's `openViewerURL` launches.
+/// Fork code stays in this file so upstream merges touch a single line of App.swift.
+@MainActor
+final class ViewerWindows {
+    static let shared = ViewerWindows()
+    private var viewers: [String: ViewerWindowController] = [:]
+
+    func open(
+        _ url: URL,
+        id: String,
+        peerName: String,
+        completion: @MainActor ((opened: Bool, focusedExisting: Bool)) -> Void
+    ) {
+        if let mainMenu = NSApp.mainMenu { Self.installEditMenu(in: mainMenu) }
+        let existing = viewers[id]
+        let viewer = existing ?? ViewerWindowController(url: url, peerName: peerName) { [weak self] in
+            self?.viewers[id] = nil
+        }
+        viewers[id] = viewer
+        viewer.show()
+        completion((true, existing != nil))
+    }
+
+    /// Cmd+V reaches the remote page as a paste event only through an Edit menu.
+    static func installEditMenu(in mainMenu: NSMenu) {
+        let title = "Edit"
+        guard !mainMenu.items.contains(where: { $0.submenu?.title == title }) else { return }
+        let menu = NSMenu(title: title)
+        menu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        menu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        menu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        menu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let item = NSMenuItem()
+        item.submenu = menu
+        mainMenu.addItem(item)
+    }
+
+    static func hideDockIconIfNoWindows(closing closingWindow: NSWindow) {
+        DispatchQueue.main.async {
+            let hasWindow = NSApp.windows.contains {
+                $0 !== closingWindow && ($0.isVisible || $0.isMiniaturized) && $0.canBecomeMain && !($0 is NSPanel)
+            }
+            if !hasWindow { NSApp.setActivationPolicy(.accessory) }
+        }
+    }
+}
+
+/// Connection messages reuse the web viewer's bundled translations; its English ones live in JavaScript, hence the copies here.
+@MainActor
+struct ViewerText {
+    private static let english = [
+        "conn.connectingTo": "Connecting to {name}…",
+        "conn.failed": "Couldn’t connect to the remote desktop.",
+        "conn.reconnect": "Reconnect"
+    ]
+    private let translated: [String: String]
+
+    init(webRoot: URL? = Bundle.main.resourceURL?.appendingPathComponent("Web"), code: String? = nil) {
+        let code = code ?? AppLanguage.shared.resolvedCode
+        // English has no pack, and a missing one falls back to English.
+        let pack = webRoot.flatMap { try? Data(contentsOf: $0.appendingPathComponent("i18n/\(code).json")) }
+        translated = pack.flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
+    }
+
+    func callAsFunction(_ key: String, name: String = "") -> String {
+        (translated[key] ?? Self.english[key] ?? key).replacingOccurrences(of: "{name}", with: name)
+    }
+}
+
+/// Exposes the Mac pasteboard as `navigator.clipboard` so clipboard sync works without WebKit's per-read "Paste" prompt.
+@MainActor
+final class ViewerClipboard: NSObject, WKScriptMessageHandlerWithReply {
+    static let handlerName = "clipboard"
+    static let script = """
+    (() => {
+      const call = (op, text) => webkit.messageHandlers.clipboard.postMessage({ op, text });
+      const item = (parts) => ({
+        types: Object.keys(parts),
+        getType: async (type) => {
+          if (type !== 'image/png') return new Blob([parts[type]], { type });
+          return new Blob([Uint8Array.from(atob(parts[type]), (c) => c.charCodeAt(0))], { type });
+        },
+      });
+      Object.defineProperty(navigator, 'clipboard', { value: {
+        readText: () => call('readText'),
+        writeText: (text) => call('writeText', String(text)),
+        read: async () => {
+          const parts = await call('read');
+          return Object.keys(parts).length ? [item(parts)] : [];
+        },
+      } });
+    })();
+    """
+
+    private let pasteboard: NSPasteboard
+    private let host: String?
+    private let isActive: () -> Bool
+
+    init(host: String?, pasteboard: NSPasteboard = .general, isActive: @escaping () -> Bool) {
+        self.host = host
+        self.pasteboard = pasteboard
+        self.isActive = isActive
+    }
+
+    func userContentController(
+        _ controller: WKUserContentController,
+        didReceive message: WKScriptMessage
+    ) async -> (Any?, String?) {
+        guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == host, isActive() else {
+            return (nil, "Clipboard is only available to the focused desktop")
+        }
+        let body = message.body as? [String: Any]
+        switch body?["op"] as? String {
+        case "readText":
+            return (pasteboard.string(forType: .string) ?? "", nil)
+        case "writeText":
+            guard let text = body?["text"] as? String else { return (nil, "Missing text") }
+            pasteboard.clearContents()
+            return pasteboard.setString(text, forType: .string) ? (true, nil) : (nil, "Clipboard write failed")
+        case "read":
+            return (contents(), nil)
+        default:
+            return (nil, "Unknown clipboard operation")
+        }
+    }
+
+    private func contents() -> [String: String] {
+        var parts: [String: String] = [:]
+        parts["text/plain"] = pasteboard.string(forType: .string)
+        parts["text/html"] = pasteboard.string(forType: .html)
+        let png = pasteboard.data(forType: .png) ?? pasteboard.data(forType: .tiff)
+            .flatMap { NSBitmapImageRep(data: $0)?.representation(using: .png, properties: [:]) }
+        parts["image/png"] = png?.base64EncodedString()
+        return parts
+    }
+}
+
+final class ViewerNSWindow: NSWindow {
+    /// The remote desktop receives every other shortcut, so full screen is handled before the page sees it.
+    static func isFullScreenShortcut(_ event: NSEvent) -> Bool {
+        event.type == .keyDown
+            && event.modifierFlags.intersection([.command, .control, .option, .shift]) == [.command, .control]
+            && event.charactersIgnoringModifiers?.lowercased() == "f"
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if Self.isFullScreenShortcut(event) {
+            if !event.isARepeat { toggleFullScreen(nil) }
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+}
+
+@MainActor
+final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+    let window: ViewerNSWindow
+    let webView: WKWebView
+    private let url: URL
+    private let peerName: String
+    private let text: ViewerText
+    private let onClose: () -> Void
+    private let status = NSStackView()
+    private let spinner = NSProgressIndicator()
+    private let icon = NSImageView()
+    private let titleLabel: NSTextField
+    private let detailLabel: NSTextField
+    let retryButton: NSButton
+    private var downloads: [ObjectIdentifier: URL] = [:]
+
+    init(url: URL, peerName: String, onClose: @escaping () -> Void) {
+        self.url = url
+        self.peerName = peerName
+        text = ViewerText()
+        self.onClose = onClose
+        let window = ViewerNSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1280, height: 800),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        self.window = window
+        let configuration = WKWebViewConfiguration()
+        configuration.mediaTypesRequiringUserActionForPlayback = []
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: ViewerClipboard.script, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        )
+        configuration.userContentController.addScriptMessageHandler(
+            ViewerClipboard(host: url.host, isActive: { [weak window] in window?.isKeyWindow == true }),
+            contentWorld: .page,
+            name: ViewerClipboard.handlerName
+        )
+        webView = WKWebView(frame: .zero, configuration: configuration)
+        titleLabel = HubTheme.makeLabel(size: 17, weight: .semibold)
+        detailLabel = HubTheme.makeLabel(size: 13, color: .secondaryLabelColor, singleLine: false)
+        retryButton = NSButton(title: text("conn.reconnect"), target: nil, action: nil)
+        super.init()
+        configureWindow()
+        load()
+    }
+
+    func show() {
+        NSApp.setActivationPolicy(.regular)
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func configureWindow() {
+        window.title = peerName
+        window.delegate = self
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.backgroundColor = .black
+        window.titlebarAppearsTransparent = true
+        window.contentMinSize = NSSize(width: 640, height: 400)
+        window.collectionBehavior.insert(.fullScreenPrimary)
+        window.center()
+        window.setFrameAutosaveName("Viewer-\(url.host ?? peerName)")
+
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        webView.underPageBackgroundColor = .black
+
+        spinner.style = .spinning
+        spinner.setAccessibilityLabel(peerName)
+        icon.image = NSImage(systemSymbolName: "wifi.exclamationmark", accessibilityDescription: nil)
+        icon.symbolConfiguration = .init(pointSize: 34, weight: .regular)
+        icon.contentTintColor = .secondaryLabelColor
+        detailLabel.alignment = .center
+        retryButton.target = self
+        retryButton.action = #selector(load)
+        retryButton.controlSize = .large
+        retryButton.keyEquivalent = "\r"
+
+        status.orientation = .vertical
+        status.spacing = 12
+        for view in [spinner, icon, titleLabel, detailLabel, retryButton] { status.addArrangedSubview(view) }
+        status.setCustomSpacing(20, after: detailLabel)
+
+        let content = NSView()
+        for view in [webView, status] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            content.addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            webView.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            webView.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            webView.topAnchor.constraint(equalTo: content.topAnchor),
+            webView.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            status.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+            status.centerYAnchor.constraint(equalTo: content.centerYAnchor),
+            detailLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 420)
+        ])
+        window.contentView = content
+    }
+
+    @objc private func load() {
+        showStatus(error: nil)
+        webView.load(URLRequest(url: url, timeoutInterval: 15))
+    }
+
+    private func showStatus(error: Error?) {
+        webView.isHidden = true
+        status.isHidden = false
+        let failed = error != nil
+        titleLabel.stringValue = failed ? text("conn.failed") : text("conn.connectingTo", name: peerName)
+        detailLabel.stringValue = error?.localizedDescription ?? ""
+        for view in [icon, detailLabel, retryButton] { view.isHidden = !failed }
+        spinner.isHidden = failed
+        if failed {
+            spinner.stopAnimation(nil)
+            NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [
+                .announcement: "\(titleLabel.stringValue). \(detailLabel.stringValue)",
+                .priority: NSAccessibilityPriorityLevel.high.rawValue
+            ])
+        } else {
+            spinner.startAnimation(nil)
+        }
+    }
+
+    // MARK: Navigation
+
+    static func isSameOrigin(_ target: URL, as url: URL) -> Bool {
+        target.scheme == url.scheme && target.host == url.host && target.port == url.port
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard let target = action.request.url else { return .cancel }
+        if target.scheme == "blob" || target.absoluteString == "about:blank" {
+            return action.shouldPerformDownload ? .download : .allow
+        }
+        guard Self.isSameOrigin(target, as: url) else {
+            openExternally(target)
+            return .cancel
+        }
+        return action.shouldPerformDownload ? .download : .allow
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        response.canShowMIMEType ? .allow : .download
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        spinner.stopAnimation(nil)
+        status.isHidden = true
+        webView.isHidden = false
+        window.makeFirstResponder(webView)
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        // Raised when a navigation turns into a download or is replaced by a newer one; neither is a failure.
+        let nsError = error as NSError
+        let replaced = nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled
+        let becameDownload = nsError.domain == "WebKitErrorDomain" && nsError.code == 102
+        guard !replaced, !becameDownload else { return }
+        showStatus(error: error)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        load()
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        createWebViewWith configuration: WKWebViewConfiguration,
+        for action: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        if let target = action.request.url { openExternally(target) }
+        return nil
+    }
+
+    private func openExternally(_ target: URL) {
+        guard ["https", "http", "mailto"].contains(target.scheme ?? "") else { return }
+        NSWorkspace.shared.open(target)
+    }
+
+    // MARK: Files
+
+    func webView(
+        _ webView: WKWebView,
+        runOpenPanelWith parameters: WKOpenPanelParameters,
+        initiatedByFrame frame: WKFrameInfo
+    ) async -> [URL]? {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+        panel.canChooseDirectories = parameters.allowsDirectories
+        return await panel.beginSheetModal(for: window) == .OK ? panel.urls : nil
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        download.delegate = self
+    }
+
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        download.delegate = self
+    }
+
+    static func availableURL(
+        for filename: String,
+        in directory: URL,
+        exists: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }
+    ) -> URL {
+        let safe = (filename as NSString).lastPathComponent
+        let name = ["", ".", "..", "/"].contains(safe) ? "download" : safe
+        let base = (name as NSString).deletingPathExtension
+        let ext = (name as NSString).pathExtension
+        var candidate = directory.appendingPathComponent(name)
+        var index = 2
+        while exists(candidate) {
+            candidate = directory.appendingPathComponent(ext.isEmpty ? "\(base) \(index)" : "\(base) \(index).\(ext)")
+            index += 1
+        }
+        return candidate
+    }
+
+    func download(
+        _ download: WKDownload,
+        decideDestinationUsing response: URLResponse,
+        suggestedFilename: String
+    ) async -> URL? {
+        guard let directory = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first else { return nil }
+        let reserved = Set(downloads.values)
+        let destination = Self.availableURL(for: suggestedFilename, in: directory) {
+            reserved.contains($0) || FileManager.default.fileExists(atPath: $0.path)
+        }
+        downloads[ObjectIdentifier(download)] = destination
+        return destination
+    }
+
+    func downloadDidFinish(_ download: WKDownload) {
+        guard let destination = downloads.removeValue(forKey: ObjectIdentifier(download)) else { return }
+        // Bounces the Downloads stack in the Dock, as browsers do.
+        DistributedNotificationCenter.default().post(
+            name: Notification.Name("com.apple.DownloadFileFinished"), object: destination.path
+        )
+    }
+
+    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+        downloads.removeValue(forKey: ObjectIdentifier(download))
+        NSAlert(error: error).beginSheetModal(for: window)
+    }
+
+    // MARK: Window
+
+    func windowWillClose(_ notification: Notification) {
+        webView.stopLoading()
+        // Tears down the page so the remote session ends with the window.
+        webView.loadHTMLString("", baseURL: nil)
+        webView.configuration.userContentController.removeAllScriptMessageHandlers()
+        onClose()
+        ViewerWindows.hideDockIconIfNoWindows(closing: window)
+    }
+}

@@ -631,7 +631,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     }
                     let matchedPeer = self.peers.first { $0.id == id }
                     let peerName = matchedPeer?.name ?? fallbackTitle
-                    self.openViewerURL(url, peerName: peerName) { [weak self] openResult in
+                    ViewerWindows.shared.open(url, id: id, peerName: peerName) { [weak self] openResult in
                         guard let self else { return }
                         guard openResult.opened else {
                             self.openingPeerIDs.removeAll { $0 == id }
