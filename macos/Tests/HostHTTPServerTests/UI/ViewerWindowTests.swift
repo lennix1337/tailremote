@@ -233,6 +233,68 @@ final class ViewerWindowTests: XCTestCase {
         XCTAssertFalse(ViewerNSWindow.isFullScreenShortcut(try event([.command, .control, .shift])))
     }
 
+    func testCmdTabReachesThePageAsAltTabUntilCmdIsReleased() async throws {
+        let webView = await page()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = webView
+        window.makeFirstResponder(webView)
+        _ = try await run("""
+        window.seen = [];
+        for (const type of ['keydown', 'keyup']) {
+          window.addEventListener(type, (e) => { seen.push(type + ' ' + e.code); e.preventDefault(); });
+        }
+        """, in: webView)
+
+        var switcher = ViewerAppSwitch()
+        func press(_ type: NSEvent.EventType, _ code: UInt16, _ flags: NSEvent.ModifierFlags) throws -> Bool {
+            let event = try XCTUnwrap(NSEvent.keyEvent(
+                with: type, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: window.windowNumber,
+                context: nil, characters: code == 48 ? "\t" : "", charactersIgnoringModifiers: code == 48 ? "\t" : "",
+                isARepeat: false, keyCode: code
+            ))
+            guard let events = switcher.translate(event, windowNumber: window.windowNumber) else { return false }
+            events.forEach { window.sendEvent($0) }
+            return true
+        }
+        XCTAssertFalse(try press(.flagsChanged, 55, .command))
+        XCTAssertTrue(try press(.keyDown, 48, .command))
+        XCTAssertTrue(try press(.keyUp, 48, .command))
+        XCTAssertTrue(try press(.keyDown, 48, .command))
+        XCTAssertTrue(try press(.keyUp, 48, .command))
+        XCTAssertTrue(try press(.flagsChanged, 56, [.command, .shift]))
+        XCTAssertTrue(try press(.flagsChanged, 56, .command))
+        XCTAssertTrue(try press(.flagsChanged, 55, []))
+        XCTAssertFalse(try press(.keyDown, 48, []))
+        let expected = [
+            "keydown AltLeft", "keyup MetaLeft", "keydown Tab", "keyup Tab", "keydown Tab", "keyup Tab",
+            "keydown ShiftLeft", "keyup ShiftLeft", "keyup AltLeft",
+        ]
+        var seen: [String] = []
+        for _ in 0..<100 where seen.count < expected.count {
+            try await Task.sleep(nanoseconds: 20_000_000)
+            seen = try await run("return seen", in: webView) as? [String] ?? []
+        }
+        XCTAssertEqual(seen, expected)
+    }
+
+    func testOnlyCmdTabStartsAnAppSwitch() throws {
+        func starts(_ code: UInt16, _ flags: NSEvent.ModifierFlags) throws -> Bool {
+            var switcher = ViewerAppSwitch()
+            let event = try XCTUnwrap(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,
+                context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code
+            ))
+            return switcher.translate(event, windowNumber: 0) != nil
+        }
+        XCTAssertTrue(try starts(48, .command))
+        XCTAssertTrue(try starts(48, [.command, .shift]))
+        XCTAssertFalse(try starts(48, .option))
+        XCTAssertFalse(try starts(48, .control))
+        XCTAssertFalse(try starts(48, [.command, .option]))
+        XCTAssertFalse(try starts(49, .command))
+    }
+
     func testTheRefreshRateSwitchStillExistsInWebKit() {
         XCTAssertTrue(WKPreferences().allowFullRefreshRate())
     }

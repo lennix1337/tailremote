@@ -14,11 +14,12 @@ final class ViewerWindows {
         _ url: URL,
         id: String,
         peerName: String,
+        peerOS: String,
         completion: @MainActor ((opened: Bool, focusedExisting: Bool)) -> Void
     ) {
         if let mainMenu = NSApp.mainMenu { Self.installEditMenu(in: mainMenu) }
         let existing = viewers[id]
-        let viewer = existing ?? ViewerWindowController(url: url, peerName: peerName) { [weak self] in
+        let viewer = existing ?? ViewerWindowController(url: url, peerName: peerName, sendsAltTab: peerOS != "macOS") { [weak self] in
             self?.viewers[id] = nil
         }
         viewers[id] = viewer
@@ -189,6 +190,104 @@ final class ViewerNSWindow: NSWindow {
     }
 }
 
+/// Rewrites Cmd+Tab as Alt+Tab, and holds Alt until Cmd is released so the remote switcher stays open.
+struct ViewerAppSwitch {
+    private static let tab: UInt16 = 48
+    private static let leftOption: UInt16 = 58
+    private static let commands: Set<UInt16> = [54, 55]
+    private static let rightCommandFlag: UInt = 0x10
+    private var active = false
+
+    /// Returns the events the page gets instead, or nil when the event is not part of an app switch.
+    mutating func translate(_ event: NSEvent, windowNumber: Int) -> [NSEvent]? {
+        let flags = event.modifierFlags
+        func key(_ type: NSEvent.EventType, _ code: UInt16, _ flags: NSEvent.ModifierFlags) -> NSEvent? {
+            let hasText = type != .flagsChanged
+            return NSEvent.keyEvent(
+                with: type, location: .zero, modifierFlags: flags, timestamp: event.timestamp,
+                windowNumber: windowNumber, context: nil,
+                characters: hasText ? event.characters ?? "" : "",
+                charactersIgnoringModifiers: hasText ? event.charactersIgnoringModifiers ?? "" : "",
+                isARepeat: hasText && event.isARepeat, keyCode: code
+            )
+        }
+        let shift = flags.intersection(.shift)
+        let asOption = shift.union(.option)
+        if !active {
+            guard event.type == .keyDown, event.keyCode == Self.tab,
+                  flags.intersection([.command, .control, .option]) == .command else { return nil }
+            active = true
+            let command: UInt16 = flags.rawValue & Self.rightCommandFlag != 0 ? 54 : 55
+            // Alt goes down first: a Windows key released on its own would open the Start menu.
+            return [
+                key(.flagsChanged, Self.leftOption, asOption.union(.command)),
+                key(.flagsChanged, command, asOption),
+                key(.keyDown, Self.tab, asOption)
+            ].compactMap { $0 }
+        }
+        guard flags.contains(.command) else {
+            active = false
+            return [key(.flagsChanged, Self.leftOption, shift)].compactMap { $0 }
+        }
+        if Self.commands.contains(event.keyCode) { return [] }
+        return [key(event.type, event.keyCode, asOption)].compactMap { $0 }
+    }
+}
+
+/// macOS switches its own apps on Cmd+Tab before any window sees the keys, so only an event tap can take them.
+@MainActor
+final class ViewerCmdTabTap {
+    private static var requestedAccess = false
+    private weak var window: NSWindow?
+    private var appSwitch = ViewerAppSwitch()
+    private var port: CFMachPort?
+    private var source: CFRunLoopSource?
+
+    /// Returns nil without the Accessibility permission.
+    init?(window: NSWindow) {
+        guard AXIsProcessTrusted() else { return nil }
+        self.window = window
+        let types: [CGEventType] = [.keyDown, .keyUp, .flagsChanged]
+        let callback: CGEventTapCallBack = { _, type, event, info in
+            guard let info else { return Unmanaged.passUnretained(event) }
+            let tap = Unmanaged<ViewerCmdTabTap>.fromOpaque(info).takeUnretainedValue()
+            // The tap runs on the main run loop.
+            let taken = MainActor.assumeIsolated { tap.take(type, event) }
+            return taken ? nil : Unmanaged.passUnretained(event)
+        }
+        guard let port = CGEvent.tapCreate(
+            tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
+            eventsOfInterest: types.reduce(0) { $0 | 1 << CGEventMask($1.rawValue) },
+            callback: callback, userInfo: Unmanaged.passUnretained(self).toOpaque()
+        ) else { return nil }
+        self.port = port
+        source = CFMachPortCreateRunLoopSource(nil, port, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+    }
+
+    deinit {
+        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
+        if let port { CFMachPortInvalidate(port) }
+    }
+
+    static func requestAccessOnce() {
+        guard !requestedAccess else { return }
+        requestedAccess = true
+        _ = PlatformPermissions.request("control")
+    }
+
+    private func take(_ type: CGEventType, _ event: CGEvent) -> Bool {
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            if let port { CGEvent.tapEnable(tap: port, enable: true) }
+            return false
+        }
+        guard let window, window.isKeyWindow, let key = NSEvent(cgEvent: event),
+              let events = appSwitch.translate(key, windowNumber: window.windowNumber) else { return false }
+        events.forEach(window.sendEvent)
+        return true
+    }
+}
+
 @MainActor
 final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     let window: ViewerNSWindow
@@ -214,8 +313,11 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
     static let displayChangeScript = "window.dispatchEvent(new Event('tailremote:displaychange')); 0"
     private var downloads: [ObjectIdentifier: URL] = [:]
     private var powerObserver: NSObjectProtocol?
+    private let sendsAltTab: Bool
+    private var cmdTabTap: ViewerCmdTabTap?
 
-    init(url: URL, peerName: String, onClose: @escaping () -> Void) {
+    init(url: URL, peerName: String, sendsAltTab: Bool = false, onClose: @escaping () -> Void) {
+        self.sendsAltTab = sendsAltTab
         self.url = url
         self.peerName = peerName
         text = ViewerText()
@@ -482,6 +584,21 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
 
     // MARK: Window
 
+    func windowDidBecomeKey(_ notification: Notification) { updateCmdTabTap() }
+    func windowDidResignKey(_ notification: Notification) { updateCmdTabTap() }
+    func windowDidEnterFullScreen(_ notification: Notification) { updateCmdTabTap() }
+    func windowDidExitFullScreen(_ notification: Notification) { updateCmdTabTap() }
+
+    /// In a window, Cmd+Tab keeps switching Mac apps.
+    private func updateCmdTabTap() {
+        guard sendsAltTab, window.isKeyWindow, window.styleMask.contains(.fullScreen) else {
+            cmdTabTap = nil
+            return
+        }
+        if cmdTabTap == nil { cmdTabTap = ViewerCmdTabTap(window: window) }
+        if cmdTabTap == nil { ViewerCmdTabTap.requestAccessOnce() }
+    }
+
     func windowDidChangeScreen(_ notification: Notification) {
         displayRateMayHaveChanged()
     }
@@ -496,6 +613,7 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
 
     func windowWillClose(_ notification: Notification) {
         powerObserver.map(NotificationCenter.default.removeObserver)
+        cmdTabTap = nil
         webView.stopLoading()
         // Tears down the page so the remote session ends with the window.
         webView.loadHTMLString("", baseURL: nil)
