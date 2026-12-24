@@ -93,7 +93,7 @@ set_target_properties(rtc PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
 target_compile_definitions(rtc PUBLIC _WIN32_WINNT=0x0A00)
 target_compile_options(rtc PUBLIC /utf-8)
 target_link_libraries(rtc PUBLIC media tailrtc ws2_32 iphlpapi
-  ole32 oleaut32 crypt32 bcrypt advapi32 shell32 user32 gdi32 shlwapi uuid mf mfplat mfuuid d3dcompiler dwmapi winmm wtsapi32 cfgmgr32)
+  ole32 oleaut32 crypt32 bcrypt advapi32 shell32 user32 gdi32 shlwapi uuid mf mfplat mfuuid d3dcompiler dwmapi winmm wtsapi32 cfgmgr32 avrt)
 
 if(MSVC)
   # Keep /Ob1 on hot per-frame / per-packet TUs; compile cold control-plane TUs with /Ob0 for size.

@@ -54,4 +54,15 @@ export function installGamepad({ send, isSupported }) {
   }
   window.addEventListener('gamepadconnected', start);
   start();
+
+  return {
+    // A game's rumble lasts until it changes. The browser needs an end, which also stops it if the session drops.
+    rumble(strong, weak) {
+      const actuator = current()?.vibrationActuator;
+      const done = strong || weak
+        ? actuator?.playEffect?.('dual-rumble', { duration: 5000, strongMagnitude: strong, weakMagnitude: weak })
+        : actuator?.reset?.();
+      done?.catch?.(() => {});
+    },
+  };
 }

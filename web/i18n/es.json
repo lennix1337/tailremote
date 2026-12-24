@@ -94,6 +94,8 @@
   "panel.codec": "Códec",
   "panel.hdr": "HDR",
   "panel.swapCtrlCmd": "Intercambiar Ctrl / Cmd",
+  "panel.cmdAsCtrl": "Cmd como Ctrl",
+  "panel.cmdAsCtrlDesc": "Cmd+C y Cmd+V funcionan en el PC. La tecla Cmd derecha sigue siendo la tecla Windows.",
   "panel.automatic": "Automático",
   "panel.automaticCodec": "Automático ({codec})",
   "panel.relayFixAction": "Copiar diagnóstico para IA",

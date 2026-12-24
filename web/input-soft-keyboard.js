@@ -25,6 +25,10 @@ export function canSwapCtrlCmd(hostPlatform, touchViewer = false) {
   return /Mac/i.test(plat) ? (hostPlatform === 'windows' || hostPlatform === 'linux') : hostPlatform === 'macos';
 }
 
+// Left Cmd types Ctrl, and right Cmd stays the Windows key.
+export const cmdToCtrlCode = (code) => (code === 'MetaLeft' ? 'ControlLeft' : code);
+export const cmdToCtrlMods = (flags, onlyRightCmd) => ((flags & 8) && !onlyRightCmd ? (flags & ~8) | 2 : flags);
+
 export function isClipboardShortcut(code, mods) {
   if (!((((mods & 8) && !(mods & 1)) || (mods & 2)) && !(mods & 4))) return null;
   if (code === 'KeyV') return 'paste';

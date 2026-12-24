@@ -68,7 +68,7 @@ function startViewer() {
   const stage = $('stage');
   const toolbar = $('toolbar');
   const panel = $('panel');
-  let host, display, prefs, input, gameMouse, panels, transfer, displaySwitcher, session, overlay;
+  let host, display, prefs, input, gameMouse, gamepad, panels, transfer, displaySwitcher, session, overlay;
   let hideTimer;
   let viewerHz = 60;
   let selectionGeneration = 0;
@@ -95,6 +95,18 @@ function startViewer() {
       localStorage.setItem('tailremote.swapCtrlCmd', swapCtrlCmd ? '1' : '0');
     } catch {}
     input?.releaseAll?.();
+  };
+  let cmdAsCtrl = false;
+  try {
+    cmdAsCtrl = localStorage.getItem('tailremote.cmdAsCtrl') === '1';
+  } catch {}
+  const getCmdAsCtrl = () => cmdAsCtrl;
+  const setCmdAsCtrl = (enabled) => {
+    input?.releaseAll?.();
+    cmdAsCtrl = Boolean(enabled);
+    try {
+      localStorage.setItem('tailremote.cmdAsCtrl', cmdAsCtrl ? '1' : '0');
+    } catch {}
   };
   const getCurrent = () => session?.current;
   const beginSelection = () => ++selectionGeneration;
@@ -518,6 +530,7 @@ function startViewer() {
     onDisplayChange: createDisplayConfigHandler,
     getInput: () => input,
     getGameMouse: () => gameMouse,
+    onRumble: (strong, weak) => gamepad?.rumble(strong, weak),
     getTransfer: () => transfer,
     getOverlay: () => overlay,
   });
@@ -605,13 +618,14 @@ function startViewer() {
     mode: () => (prefs?.touch === 'direct' ? 'direct' : 'mouse'),
     getHost,
     getSwapCtrlCmd,
+    getCmdAsCtrl,
     send: (data) => getCurrent()?.sendInput(data) ?? false,
     cancelPending: () => getCurrent()?.sendInput.cancelPending?.(),
     onBeforePaste: transfer.syncClipboardBeforePaste,
     onRemoteClipboardAction: transfer.noteRemoteClipboardAction,
   });
   gameMouse = installGameMouse({ stage, send: (data) => getCurrent()?.sendInput(data) ?? false });
-  installGamepad({ send: (data) => getCurrent()?.sendInput(data) ?? false, isSupported: () => Boolean(host?.gamepad) });
+  gamepad = installGamepad({ send: (data) => getCurrent()?.sendInput(data) ?? false, isSupported: () => Boolean(host?.gamepad) });
   panels = installPanels({
     panel,
     toolbar,
@@ -629,6 +643,8 @@ function startViewer() {
     getPrefs,
     getSwapCtrlCmd,
     setSwapCtrlCmd,
+    getCmdAsCtrl,
+    setCmdAsCtrl,
     getCurrent,
     save,
     streamMode,

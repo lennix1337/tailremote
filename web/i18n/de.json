@@ -94,6 +94,8 @@
   "panel.codec": "Codec",
   "panel.hdr": "HDR",
   "panel.swapCtrlCmd": "Strg / Cmd tauschen",
+  "panel.cmdAsCtrl": "Cmd als Strg",
+  "panel.cmdAsCtrlDesc": "Cmd+C und Cmd+V funktionieren auf dem PC. Die rechte Cmd-Taste bleibt die Windows-Taste.",
   "panel.automatic": "Automatisch",
   "panel.automaticCodec": "Automatisch ({codec})",
   "panel.relayFixAction": "KI-Diagnose-Prompt kopieren",

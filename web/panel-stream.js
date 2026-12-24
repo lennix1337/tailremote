@@ -64,6 +64,8 @@ export function renderStreamPanel({
   getPrefs,
   getSwapCtrlCmd,
   setSwapCtrlCmd,
+  getCmdAsCtrl,
+  setCmdAsCtrl,
   getCurrent,
   save,
   codecName,
@@ -144,6 +146,11 @@ export function renderStreamPanel({
   if (canSwapCtrlCmd(getHost()?.platform, touchViewer)) {
     segmentedField(details, t('panel.swapCtrlCmd'), [['off', t('panel.off')], ['on', t('panel.on')]],
       getSwapCtrlCmd?.() ? 'on' : 'off', (v) => setSwapCtrlCmd?.(v === 'on'));
+    if (getHost()?.platform !== 'macos') {
+      segmentedField(details, t('panel.cmdAsCtrl'), [['off', t('panel.off')], ['on', t('panel.on')]],
+        getCmdAsCtrl() ? 'on' : 'off', (v) => setCmdAsCtrl(v === 'on'));
+      details.append(el('p', t('panel.cmdAsCtrlDesc'), 'sub'));
+    }
   }
   const readings = el('dl', null, 'readings');
   function reading(label) {

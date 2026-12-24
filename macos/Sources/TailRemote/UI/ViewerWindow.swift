@@ -206,6 +206,10 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
     /// WebKit can stop presenting decoded frames a few seconds after a receiver's jitterBufferTarget is set, which the
     /// page does when latency rises. Without the property the page leaves the delay to WebKit.
     static let videoScript = "delete RTCRtpReceiver.prototype.jitterBufferTarget"
+    /// On by default in the app, so Cmd+C and Cmd+V work on a PC. The page keeps a choice made in its menu.
+    static let keyboardScript = """
+    try { localStorage.getItem('tailremote.cmdAsCtrl') ?? localStorage.setItem('tailremote.cmdAsCtrl', '1') } catch {}
+    """
     private var downloads: [ObjectIdentifier: URL] = [:]
 
     init(url: URL, peerName: String, onClose: @escaping () -> Void) {
@@ -225,6 +229,9 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.userContentController.addUserScript(
             WKUserScript(source: Self.videoScript, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        )
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: Self.keyboardScript, injectionTime: .atDocumentStart, forMainFrameOnly: true)
         )
         configuration.userContentController.addUserScript(
             WKUserScript(source: ViewerClipboard.script, injectionTime: .atDocumentStart, forMainFrameOnly: true)

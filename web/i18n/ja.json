@@ -94,6 +94,8 @@
   "panel.codec": "コーデック",
   "panel.hdr": "HDR",
   "panel.swapCtrlCmd": "Ctrl / Cmd を入替",
+  "panel.cmdAsCtrl": "Cmd を Ctrl として使う",
+  "panel.cmdAsCtrlDesc": "PC で Cmd+C と Cmd+V が使えます。右 Cmd は Windows キーのままです。",
   "panel.automatic": "自動",
   "panel.automaticCodec": "自動 ({codec})",
   "panel.relayFixAction": "AI 診断プロンプトをコピー",

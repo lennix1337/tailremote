@@ -1,6 +1,7 @@
 #include "Loopback.h"
 #include "media/Desktop.h"
 #include <audioclient.h>
+#include <avrt.h>
 #include <mmdeviceapi.h>
 #include "TailOpus.h"
 #include "tailrtc.h"
@@ -66,6 +67,9 @@ bool Loopback::start(PacketCallback onPacket) {
     bool readyOk = false;
     thread_ = std::jthread([this, onPacket = std::move(onPacket), readyEvent, &readyOk](std::stop_token stop) mutable {
         auto init = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        // Without audio priority a busy PC wakes this thread late and samples are lost.
+        DWORD mmcssTask = 0;
+        HANDLE mmcss = AvSetMmThreadCharacteristicsW(L"Pro Audio", &mmcssTask);
         bool signaled = false;
         auto signalReady = [&](bool ok) {
             if (!signaled) {
@@ -147,7 +151,7 @@ bool Loopback::start(PacketCallback onPacket) {
                             trackAudio(speaker->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, (void**)audio.GetAddressOf()), "Activate loopback") &&
                             trackAudio(audio->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK |
                                 AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
-                                200000, 0, &fmt, nullptr), "Initialize system audio") &&
+                                2000000 /* 200 ms of headroom; still drained every few ms */, 0, &fmt, nullptr), "Initialize system audio") &&
                             trackAudio(audio->GetService(IID_PPV_ARGS(&capture)), "Loopback capture service") &&
                             trackAudio(audio->Start(), "Start system audio")) {
                             signalReady(true);
@@ -220,6 +224,7 @@ bool Loopback::start(PacketCallback onPacket) {
         signalReady(false);
         if (encoder) tailopus_destroy(encoder);
         running_.store(false, std::memory_order_release);
+        if (mmcss) AvRevertMmThreadCharacteristics(mmcss);
         if (SUCCEEDED(init)) CoUninitialize();
     });
     WaitForSingleObject(readyEvent, INFINITE);

@@ -94,6 +94,8 @@
   "panel.codec": "編碼器",
   "panel.hdr": "HDR",
   "panel.swapCtrlCmd": "互換 Ctrl / Cmd",
+  "panel.cmdAsCtrl": "將 Cmd 用作 Ctrl",
+  "panel.cmdAsCtrlDesc": "Cmd+C 和 Cmd+V 可在電腦上使用。右 Cmd 仍為 Windows 鍵。",
   "panel.automatic": "自動",
   "panel.automaticCodec": "自動 ({codec})",
   "panel.relayFixAction": "複製 AI 診斷提示",

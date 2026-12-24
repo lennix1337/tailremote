@@ -1,4 +1,4 @@
-export const I18N_VERSION = '297d9f80933d';
+export const I18N_VERSION = 'ea269055b7e2';
 
 export const SUPPORTED_LOCALES = [
   'en',
@@ -113,6 +113,8 @@ const EN_DICT = {
   "panel.codec": "Codec",
   "panel.hdr": "HDR",
   "panel.swapCtrlCmd": "Swap Ctrl / Cmd",
+  "panel.cmdAsCtrl": "Cmd as Ctrl",
+  "panel.cmdAsCtrlDesc": "Cmd+C and Cmd+V work on the PC. The right Cmd key stays the Windows key.",
   "panel.automatic": "Automatic",
   "panel.automaticCodec": "Automatic ({codec})",
   "panel.relayFixAction": "Copy AI fix prompt",

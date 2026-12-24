@@ -105,6 +105,7 @@ export function initSession({
   onDisplayChange,
   getInput,
   getGameMouse,
+  onRumble,
   getTransfer,
   getOverlay,
   overlay,
@@ -349,6 +350,10 @@ export function initSession({
           }
           if (msg.type === 'sas-result') {
             if (msg.ok === false) getTransfer?.()?.showToast(t('sas.requiresUnlock'), 5000);
+            return;
+          }
+          if (msg.type === 'rumble') {
+            onRumble?.(msg.strong, msg.weak);
             return;
           }
           if (msg.type === 'cursor-embedded') {

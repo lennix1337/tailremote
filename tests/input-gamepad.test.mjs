@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inputSender } from '../web/input-sender.js';
-import { padReport } from '../web/input-gamepad.js';
+import { decodeHostMessage, inputSender } from '../web/input-sender.js';
+import { installGamepad, padReport } from '../web/input-gamepad.js';
 
 const pad = (pressed, axes, triggers = [0, 0]) => ({
   buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pressed.includes(i), value: i === 6 ? triggers[0] : i === 7 ? triggers[1] : 0 })),
@@ -25,4 +25,23 @@ test('only the newest pad state waits for a busy channel', () => {
   channel.bufferedAmount = 0;
   channel.onbufferedamountlow();
   assert.deepEqual(frames, [[0x0a, 1, 0x00, 0x20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]);
+});
+
+test('a host rumble message reaches the controller, and zero stops it', (t) => {
+  const calls = [];
+  const vibrationActuator = {
+    playEffect: async (type, effect) => calls.push([type, effect.strongMagnitude, effect.weakMagnitude]),
+    reset: async () => calls.push(['reset']),
+  };
+  const connected = { ...pad([], [0, 0, 0, 0]), connected: true, mapping: 'standard', vibrationActuator };
+  globalThis.window = { addEventListener() {} };
+  globalThis.document = { hasFocus: () => true };
+  Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [connected] });
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const { rumble } = installGamepad({ send: () => true, isSupported: () => true });
+  for (const bytes of [[0x4a, 255, 0], [0x4a, 0, 0]]) {
+    const message = decodeHostMessage(new Uint8Array(bytes));
+    rumble(message.strong, message.weak);
+  }
+  assert.deepEqual(calls, [['dual-rumble', 1, 0], ['reset']]);
 });

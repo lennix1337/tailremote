@@ -1,5 +1,5 @@
 import { setReliableChannelCloseHandler } from './input-sender.js';
-import { canSwapCtrlCmd, isClipboardShortcut, isMetaCode, modifierBits, swapCodes, swapModBits } from './input-soft-keyboard.js';
+import { canSwapCtrlCmd, cmdToCtrlCode, cmdToCtrlMods, isClipboardShortcut, isMetaCode, modifierBits, swapCodes, swapModBits } from './input-soft-keyboard.js';
 import { installTouchInput } from './input-touch.js';
 import { extractClipboardData } from './transfer-clipboard.js';
 
@@ -9,7 +9,7 @@ export { canSwapCtrlCmd };
 const buttonBits = [1, 4, 2, 8, 16];
 const clamp = (n) => Math.max(0, Math.min(1, n));
 
-export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboard, send, cancelPending, mode, getHost, getSwapCtrlCmd, onBeforePaste, onRemoteClipboardAction, pasteTimeoutMs = 10000 }) {
+export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboard, send, cancelPending, mode, getHost, getSwapCtrlCmd, getCmdAsCtrl, onBeforePaste, onRemoteClipboardAction, pasteTimeoutMs = 10000 }) {
   const rawTransmit = send;
   let wireButtons = 0;
   let flushPendingTapRef = null;
@@ -194,7 +194,15 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
   const pendingModReleases = new Map();
   const { latched } = state;
   const swapEnabled = () => Boolean(getSwapCtrlCmd?.() && canSwapCtrlCmd(getHost?.()?.platform, touchViewer));
-  const mapWireCode = (code) => (swapEnabled() ? (swapCodes[code] || code) : code);
+  const cmdAsCtrl = () => {
+    const platform = getHost?.()?.platform;
+    return Boolean(getCmdAsCtrl?.() && !getSwapCtrlCmd?.() && platform !== 'macos' && canSwapCtrlCmd(platform, touchViewer));
+  };
+  const mapWireCode = (code) => (swapEnabled() ? (swapCodes[code] || code) : cmdAsCtrl() ? cmdToCtrlCode(code) : code);
+  const mapMods = (flags) => {
+    if (swapEnabled()) return swapModBits(flags);
+    return cmdAsCtrl() ? cmdToCtrlMods(flags, held.has('MetaRight') && !held.has('MetaLeft')) : flags;
+  };
   const hasPhysicalMeta = () => held.has('MetaLeft') || held.has('MetaRight');
   const hasPhysicalControl = () =>
     held.has('ControlLeft') || held.has('ControlRight') ||
@@ -248,14 +256,12 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
     );
   }
   function modifiers(event) {
-    let flags = rawEventModifiers(event);
-    if (swapEnabled()) flags = swapModBits(flags);
+    let flags = mapMods(rawEventModifiers(event));
     for (const code of latched) flags |= modifierBits[code];
     return flags;
   }
   function eventModifiers(event) {
-    const flags = rawEventModifiers(event);
-    return swapEnabled() ? swapModBits(flags) : flags;
+    return mapMods(rawEventModifiers(event));
   }
   function key(action, code, flags = 0, repeat = false) {
     flushPendingTapRef?.();
@@ -518,7 +524,9 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
       if (!code) return;
     }
     const rawMods = rawEventModifiers(event);
-    const mods = swapEnabled() ? swapModBits(rawMods) : rawMods;
+    const mods = mapMods(rawMods);
+    // Cmd+Q quits the Mac app. As Ctrl+Q it would close the program on the host.
+    if (down && code === 'KeyQ' && event.metaKey && cmdAsCtrl()) return;
     if (down && getHost?.()?.platform === 'windows' &&
         (mods & 2) && (mods & 4) && !(mods & 8) &&
         (code === 'End' || code === 'Delete')) {

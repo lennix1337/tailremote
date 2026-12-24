@@ -56,6 +56,11 @@ Session::Session(Rtc& rtc, Display display, int fps, int maxBitrate, bool showCu
     stats->maxBitrate = maxBitrate;
     startBitrate_ = std::clamp(int(width * height * fps * 0.06), 1500000, 16000000);
 
+    gamepad_.onRumble = [this](uint8_t strong, uint8_t weak) {
+        const uint8_t frame[3] = {0x4Au, strong, weak};
+        sendBinary(frame, sizeof(frame));
+    };
+
     tailrtc_config_t cfg{};
     cfg.user_data = this;
     cfg.on_connected = &Session::onConnectedCb;
