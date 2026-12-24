@@ -59,6 +59,7 @@ export function renderStreamPanel({
   touchViewer,
   input,
   gameMouse,
+  onDriverInstalled,
   getHost,
   getDisplay,
   getPrefs,
@@ -115,22 +116,24 @@ export function renderStreamPanel({
       gameMouse.enabled ? 'on' : 'off', (v) => gameMouse.setEnabled(v === 'on'));
     content.append(el('p', t('panel.gameMouseDesc'), 'sub'));
   }
-  if (getHost()?.gamepadInstallable && !getHost().gamepad) {
-    const install = el('button', t('panel.gamepadInstall'), 'panelActionBtn');
+  for (const device of ['gamepad', 'microphone']) {
+    if (!getHost()?.[device + 'Installable'] || getHost()[device]) continue;
+    const install = el('button', t(`panel.${device}Install`), 'panelActionBtn');
     install.type = 'button';
-    const note = el('p', t('panel.gamepadInstallDesc'), 'sub');
+    const note = el('p', t(`panel.${device}InstallDesc`), 'sub');
     install.onclick = async () => {
       const target = getHost();
       install.disabled = true;
       install.textContent = t('panel.gamepadInstalling');
       try {
-        await api('/api/gamepad-driver', 'POST');
-        target.gamepad = true;
+        await api(`/api/${device}-driver`, 'POST');
+        target[device] = true;
+        onDriverInstalled();
         install.remove();
-        note.textContent = t('panel.gamepadReady');
+        note.textContent = t(`panel.${device}Ready`);
       } catch (error) {
         install.disabled = false;
-        install.textContent = t('panel.gamepadInstall');
+        install.textContent = t(`panel.${device}Install`);
         note.textContent = error.message;
       }
     };

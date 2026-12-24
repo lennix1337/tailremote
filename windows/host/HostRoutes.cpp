@@ -1,6 +1,7 @@
 #include "HostInternal.h"
 #include "DisplayModes.h"
 #include "GamepadDriver.h"
+#include "MicrophoneDriver.h"
 #include "media/DesktopSync.h"
 #include "Service.h"
 #include "VirtualDisplay.h"
@@ -308,6 +309,8 @@ void registerCommonRoutes(http::Server& srv, bool isDirect, HostState& state) {
                .set("relativeMouse", true)
                .set("gamepad", Gamepad::available())
                .set("gamepadInstallable", vdd::isProcessElevated())
+               .set("microphone", Microphone::available())
+               .set("microphoneInstallable", vdd::isProcessElevated())
                .set("displayModes", physicalModes)
                .set("virtualDisplays", physicalModes)
                .set("virtualDisplayDriverInstalled", vddState != vdd::DriverState::NotInstalled)
@@ -614,6 +617,13 @@ void registerCommonRoutes(http::Server& srv, bool isDirect, HostState& state) {
         if (!gamepad_driver::install(error)) return replyError(res, error, 500);
         auto doc = MutJsonDoc::object();
         doc.root().set("gamepad", true);
+        reply(res, doc);
+    });
+    srv.Post("/api/microphone-driver", [](const Req&, Res& res) {
+        std::string error;
+        if (!microphone_driver::install(error)) return replyError(res, error, 500);
+        auto doc = MutJsonDoc::object();
+        doc.root().set("microphone", true);
         reply(res, doc);
     });
     srv.Post("/api/displays", [&](const Req& r, Res& res) {

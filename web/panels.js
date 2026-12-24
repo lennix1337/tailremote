@@ -64,6 +64,7 @@ export function installPanels({
   clearHideTimer,
   onHostUpdate,
   onCodecChange,
+  onDriverInstalled,
   showToast,
   restoreStageFocus,
 }) {
@@ -494,6 +495,7 @@ export function installPanels({
       touchViewer,
       input,
       gameMouse,
+      onDriverInstalled,
       getHost,
       getDisplay,
       getPrefs,

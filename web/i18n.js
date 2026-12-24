@@ -1,4 +1,4 @@
-export const I18N_VERSION = '7bd2a568cab4';
+export const I18N_VERSION = '759c6760e7be';
 
 export const SUPPORTED_LOCALES = [
   'en',
@@ -81,6 +81,11 @@ const EN_DICT = {
   "toolbar.sound": "Sound",
   "toolbar.mute": "Mute remote sound",
   "toolbar.unmute": "Unmute remote sound",
+  "toolbar.mic": "Microphone",
+  "toolbar.micOn": "Send your microphone",
+  "toolbar.micOff": "Stop sending your microphone",
+  "mic.denied": "Allow the microphone for TailRemote in the system settings.",
+  "mic.failed": "Could not start the microphone.",
   "toolbar.mouse": "Mouse",
   "toolbar.mouseAria": "Toggle mouse buttons",
   "toolbar.keys": "Keys",
@@ -113,6 +118,9 @@ const EN_DICT = {
   "panel.gamepadInstallDesc": "Lets games on this PC use the controller connected here. Installs the ViGEmBus driver.",
   "panel.gamepadInstalling": "Installing…",
   "panel.gamepadReady": "Controller support is ready. Press a button on the controller.",
+  "panel.microphoneInstall": "Install microphone support",
+  "panel.microphoneInstallDesc": "Lets apps on this PC hear the microphone of this device. Installs the VB-CABLE driver.",
+  "panel.microphoneReady": "Microphone support is ready. Turn it on in the toolbar, then choose “CABLE Output” as the microphone in the app on the PC.",
   "sas.requiresUnlock": "Enable Remote Unlock in the Windows TailRemote app to send Ctrl+Alt+Del.",
   "panel.advanced": "Advanced & diagnostics",
   "panel.codec": "Codec",

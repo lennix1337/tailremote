@@ -90,6 +90,7 @@ Session::~Session() {
     const bool hadTransport = (transport_ != nullptr);
     if (hadTransport) http::globalTransferPacer().sessionEnded();
     loopback_.stop();
+    microphone_.close();
     std::unique_ptr<VideoPipeline> videoToStop;
     {
         std::lock_guard lock(videoMutex_);
@@ -167,6 +168,10 @@ void Session::onDataChannelMessageCb(void* ud, const uint8_t* data, size_t len) 
     }
     if (data[0] == 0x0A) {
         self->gamepad_.receive(data, len);
+        return;
+    }
+    if (data[0] == 0x0B) {
+        self->microphone_.receive(data, len);
         return;
     }
     std::string_view msg(reinterpret_cast<const char*>(data), len);

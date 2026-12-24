@@ -20,6 +20,7 @@
     <link rel="modulepreload" href="/input.js" />
     <link rel="modulepreload" href="/input-game.js" />
     <link rel="modulepreload" href="/input-gamepad.js" />
+    <link rel="modulepreload" href="/input-mic.js" />
     <link rel="modulepreload" href="/input-sender.js" />
     <link rel="modulepreload" href="/input-soft-keyboard.js" />
     <link rel="modulepreload" href="/input-touch.js" />
@@ -219,6 +220,13 @@
             <path d="M10.75 5.75a3.2 3.2 0 0 1 0 4.5M12.75 4a5.7 5.7 0 0 1 0 8" />
           </svg>
           <span class="btnLabel" data-i18n="toolbar.sound">Sound</span>
+        </button>
+        <button id="mic" aria-pressed="false" hidden>
+          <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="6" y="2" width="4" height="7" rx="2" />
+            <path d="M3.75 7.5a4.25 4.25 0 0 0 8.5 0M8 11.75V14" />
+          </svg>
+          <span class="btnLabel" data-i18n="toolbar.mic">Microphone</span>
         </button>
         <button id="mouseButton" class="touch-only" aria-pressed="false" aria-label="Toggle mouse buttons" data-i18n-aria="toolbar.mouseAria">
           <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

@@ -7,6 +7,7 @@ import { createZoom, createDesktopView } from './zoom.js';
 import { installInput } from './input.js';
 import { installGameMouse } from './input-game.js';
 import { installGamepad } from './input-gamepad.js';
+import { installMic } from './input-mic.js';
 import { installTransfer } from './transfer.js';
 import { installMobileUI } from './mobile-ui.js';
 import { installPanels } from './panels.js';
@@ -249,6 +250,25 @@ function startViewer() {
     }
   };
 
+  const mic = installMic({ send: (packet) => getCurrent()?.sendMic(packet), onChange: refreshMic });
+  function refreshMic() {
+    $('mic').hidden = !host?.microphone;
+    $('mic').setAttribute('aria-pressed', String(mic.on));
+    $('mic').title = mic.on ? t('toolbar.micOff') : t('toolbar.micOn');
+  }
+  $('mic').onclick = async () => {
+    $('mic').disabled = true;
+    try {
+      if (mic.on) mic.stop();
+      else await mic.start();
+    } catch (error) {
+      transfer.showToast(t(error.name === 'NotAllowedError' ? 'mic.denied' : 'mic.failed'), 6000);
+    } finally {
+      $('mic').disabled = false;
+      restoreStageFocus($('mic'));
+    }
+  };
+
   // Hide the toolbar fullscreen toggle in macOS standalone --app= windows; keep it on Windows.
   const isMacClient = /Mac/i.test(navigator.platform || navigator.userAgent) && !/iPhone|iPad|iPod/i.test(navigator.userAgent);
   const isMacStandalone = () =>
@@ -347,6 +367,7 @@ function startViewer() {
       const status = await api('/api/status');
       if (!isSelectionCurrent(generation)) return;
       host = status;
+      refreshMic();
       if (overlay.completedUpdateVersion && status.update?.current !== overlay.completedUpdateVersion) {
         overlay.clearCompletedUpdateVersion();
       }
@@ -648,6 +669,7 @@ function startViewer() {
     getHost,
     setHost: (next) => {
       host = next;
+      refreshMic();
       displaySwitcher?.refresh();
     },
     getDisplay,
@@ -675,6 +697,7 @@ function startViewer() {
     clearHideTimer: () => clearTimeout(hideTimer),
     onHostUpdate: overlay.receiveHostUpdate,
     onCodecChange: session.resetHevcAutoFallback,
+    onDriverInstalled: refreshMic,
     showToast: (msg, ms) => transfer.showToast(msg, ms),
     restoreStageFocus,
   });
@@ -719,6 +742,7 @@ function startViewer() {
     displaySwitcher?.refresh();
     refreshBadges();
     if (prefs) refreshSound();
+    refreshMic();
     refreshPin();
     const activeFS = Boolean(document.fullscreenElement);
     setLabel('full', activeFS ? t('toolbar.exitFullscreen') : t('toolbar.fullscreen'));

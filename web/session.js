@@ -328,6 +328,10 @@ export function initSession({
           channel.send(text);
           return true;
         },
+        // Sound is only worth sending while it is current, so a backlog is dropped.
+        sendMic: (packet) => {
+          if (mouseChannel.readyState === 'open' && mouseChannel.bufferedAmount < 8192) mouseChannel.send(packet);
+        },
         audio: prefs.audio,
         id: null,
         offerMaxSize: null,

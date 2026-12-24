@@ -86,6 +86,7 @@ add_library(rtc STATIC
   host/rtc/RtcMedia.cpp
   host/rtc/Session.cpp
   host/rtc/Loopback.cpp
+  host/rtc/Microphone.cpp
   ../shared/TailOpus.c
 )
 target_include_directories(rtc PRIVATE ../shared)
@@ -155,6 +156,7 @@ add_library(host STATIC
   host/VirtualDisplay.cpp
   host/VirtualDisplayPackage.cpp
   host/GamepadDriver.cpp
+  host/MicrophoneDriver.cpp
 )
 target_link_libraries(host PUBLIC rtc winhttp wtsapi32 wintrust version setupapi cfgmgr32 newdev windowscodecs powrprof)
 

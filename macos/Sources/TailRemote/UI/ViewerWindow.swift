@@ -367,6 +367,14 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
         window.makeFirstResponder(webView)
     }
 
+    /// The page only asks after a click on its microphone button, and macOS still asks for the app itself.
+    func webView(
+        _ webView: WKWebView, decideMediaCapturePermissionsFor origin: WKSecurityOrigin,
+        initiatedBy frame: WKFrameInfo, type: WKMediaCaptureType
+    ) async -> WKPermissionDecision {
+        type == .microphone && frame.isMainFrame && origin.host == url.host ? .grant : .deny
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         // Low Power Mode blocks video that starts without a click. A script run by the app counts as one.
         webView.evaluateJavaScript("document.getElementById('screen')?.play().catch(() => {}); 0")
