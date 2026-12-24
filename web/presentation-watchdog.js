@@ -1,5 +1,6 @@
 const DEFAULT_CHECK_INTERVAL_MS = 3000;
-const DEFAULT_MIN_DECODED_DELTA = 10;
+// Above the repeats a host sends for an unchanged screen (up to 16 per check), which WebKit may not present.
+const DEFAULT_MIN_DECODED_DELTA = 30;
 
 export function createPresentationWatchdog({
   video,
