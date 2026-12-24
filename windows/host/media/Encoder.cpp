@@ -65,6 +65,26 @@ bool ensureMediaFoundation(std::string* err) {
     return true;
 }
 
+// Drops a hardware encoder a little later. NVIDIA's encoder runs its own work items through a pointer
+// that holds no reference, so one still queued after Shutdown() crashes the process once the encoder is freed.
+void releaseLater(ComPtr<IMFTransform> mft) {
+    struct Nothing final : IMFAsyncCallback {
+        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
+            if (!ppv) return E_POINTER;
+            const bool known = riid == IID_IUnknown || riid == __uuidof(IMFAsyncCallback);
+            *ppv = known ? static_cast<IMFAsyncCallback*>(this) : nullptr;
+            return known ? S_OK : E_NOINTERFACE;
+        }
+        ULONG STDMETHODCALLTYPE AddRef() override { return 2; }
+        ULONG STDMETHODCALLTYPE Release() override { return 1; }
+        HRESULT STDMETHODCALLTYPE GetParameters(DWORD*, DWORD*) override { return E_NOTIMPL; }
+        HRESULT STDMETHODCALLTYPE Invoke(IMFAsyncResult*) override { return S_OK; }
+    };
+    static Nothing nothing;
+    // The work item's state keeps the reference until it has run.
+    MFScheduleWorkItem(&nothing, mft.Get(), -1000, nullptr);
+}
+
 } // namespace
 
 bool Encoder::requireHr(HRESULT hr, const char* op, std::string* err) {
@@ -114,6 +134,7 @@ Encoder::AsyncState::~AsyncState() {
     outSample.Reset();
     outBufferCap = 0;
     shutdown.Reset();
+    if (events && mft) releaseLater(std::move(mft));
     events.Reset();
     mft.Reset();
     dxgiManager.Reset();

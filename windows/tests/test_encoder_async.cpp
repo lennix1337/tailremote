@@ -317,6 +317,24 @@ static void testHungProcessOutputDestroysAndCleansUpAfterUnblock() {
     CHECK(mock->shutdownCalls.load() == 1);
 }
 
+static void testEncoderOutlivesItsQueuedWork() {
+    ComPtr<MockAsyncMft> mock;
+    mock.Attach(new MockAsyncMft());
+    {
+        Encoder enc;
+        std::string err;
+        CHECK(EncoderTestAccess::attachMock(enc, mock.Get(), 64, 64, 100, &err));
+    }
+    mock->firePendingEvent(METransformNeedInput);
+    CHECK(mock->shutdownCalls.load() == 1);
+    CHECK(mock->refs.load() > 1);
+
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (mock->refs.load() > 1 && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    CHECK(mock->refs.load() == 1);
+}
+
 int main() {
     const HRESULT comHr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     CHECK(SUCCEEDED(comHr) || comHr == RPC_E_CHANGED_MODE);
@@ -326,6 +344,7 @@ int main() {
     testHungOutputTimesOutAndDestroysFast();
     testLateCallbackAfterDestroyIsSafe();
     testHungProcessOutputDestroysAndCleansUpAfterUnblock();
+    testEncoderOutlivesItsQueuedWork();
 
     MFShutdown();
     if (SUCCEEDED(comHr)) CoUninitialize();
