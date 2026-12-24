@@ -45,3 +45,23 @@ test('a host rumble message reaches the controller, and zero stops it', (t) => {
   }
   assert.deepEqual(calls, [['dual-rumble', 1, 0], ['reset']]);
 });
+
+test('controller input keeps the display awake until the controller leaves', async (t) => {
+  const events = [];
+  const connected = { ...pad([0], [0, 0, 0, 0]), connected: true, mapping: 'standard' };
+  let pads = [connected];
+  globalThis.window = { addEventListener() {} };
+  globalThis.document = { hasFocus: () => true };
+  Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads });
+  const lock = { addEventListener() {}, release: async () => events.push('released') };
+  Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async (type) => (events.push(type), lock) } });
+  t.after(() => delete navigator.wakeLock);
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  installGamepad({ send: () => true, isSupported: () => true });
+  t.mock.timers.tick(24);
+  assert.deepEqual(events, ['screen']);
+  pads = [];
+  t.mock.timers.tick(8);
+  await new Promise(setImmediate);
+  assert.deepEqual(events, ['screen', 'released']);
+});

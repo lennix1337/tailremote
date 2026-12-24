@@ -2,6 +2,9 @@
 const POLL_MS = 8;
 // Repeats an unchanged state, because the host may still be plugging its virtual pad in when the first one arrives.
 const REPEAT_MS = 100;
+// macOS does not count a controller as activity, so without this the display sleeps in the middle of a game.
+const AWAKE_MS = 5 * 60 * 1000;
+const WAKE_RETRY_MS = 30 * 1000;
 // XInput bits in the order of the Gamepad API's standard buttons; 0 marks the analog triggers.
 const BUTTON_BITS = [
   0x1000, 0x2000, 0x4000, 0x8000, 0x0100, 0x0200, 0, 0, 0x0020, 0x0010, 0x0040, 0x0080, 0x0001, 0x0002, 0x0004, 0x0008, 0x0400,
@@ -29,6 +32,18 @@ export function installGamepad({ send, isSupported }) {
   let timer = 0;
   let last = '';
   let lastSentAt = 0;
+  let awake = null;
+  let inputAt = 0;
+  function keepAwake() {
+    awake ??= navigator.wakeLock?.request('screen').then(
+      (lock) => {
+        lock.addEventListener('release', () => { awake = null; });
+        return lock;
+      },
+      () => { setTimeout(() => { awake = null; }, WAKE_RETRY_MS); },
+    );
+  }
+  const allowSleep = () => awake?.then((lock) => lock?.release());
   const current = () => [...navigator.getGamepads()].find((pad) => pad?.connected && pad.mapping === 'standard');
 
   function poll() {
@@ -37,6 +52,7 @@ export function installGamepad({ send, isSupported }) {
       clearInterval(timer);
       timer = 0;
       last = '';
+      allowSleep();
       send({ type: 'gamepad', connected: false, report: padReport(null) });
       return;
     }
@@ -44,6 +60,10 @@ export function installGamepad({ send, isSupported }) {
     const report = padReport(document.hasFocus() ? pad : null);
     const key = new Uint8Array(report).join();
     const now = performance.now();
+    if (key !== last && document.hasFocus()) {
+      inputAt = now;
+      keepAwake();
+    } else if (now - inputAt > AWAKE_MS) allowSleep();
     if (key === last && now - lastSentAt < REPEAT_MS) return;
     if (send({ type: 'gamepad', connected: true, report }) === false) return;
     last = key;

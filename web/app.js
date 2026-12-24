@@ -21,7 +21,8 @@ function measureViewerHz() {
       done = true;
       resolve(hz);
     };
-    const fallback = setTimeout(() => finish(60), 400);
+    // No frames in time means a hidden or busy page, which says nothing about the display.
+    const fallback = setTimeout(() => finish(null), 400);
     const deltas = [];
     let last = 0;
     const step = (now) => {
@@ -128,11 +129,23 @@ function startViewer() {
     };
   }
 
-  const viewerHzReady = measureViewerHz().then((hz) => {
-    viewerHz = hz;
+  const viewerHzReady = measureViewerHz().then(applyViewerHz);
+  // The Mac app reports a new screen or Low Power Mode, which change how fast this page can draw.
+  async function remeasureViewerHz() {
+    if (document.visibilityState !== 'visible') {
+      document.addEventListener('visibilitychange', remeasureViewerHz, { once: true });
+      return;
+    }
+    const hz = await measureViewerHz();
+    if (hz) applyViewerHz(hz);
+  }
+  window.addEventListener('tailremote:displaychange', remeasureViewerHz);
+
+  function applyViewerHz(hz) {
+    viewerHz = hz || 60;
     if (display && prefs && !prefs.dataSaver) {
       const nextFps = streamMode(prefs).fps;
-      if (nextFps > prefs.fps) {
+      if (nextFps !== prefs.fps) {
         prefs.fps = nextFps;
         refreshBadges();
         const cur = getCurrent();
@@ -145,8 +158,7 @@ function startViewer() {
         }
       }
     }
-    return hz;
-  });
+  }
 
   const prefKey = () => 'tailremote.display.' + display.id;
   function save() {

@@ -210,7 +210,10 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
     static let keyboardScript = """
     try { localStorage.getItem('tailremote.cmdAsCtrl') ?? localStorage.setItem('tailremote.cmdAsCtrl', '1') } catch {}
     """
+    /// Makes the page measure again how fast it can draw, and ask the host for that frame rate.
+    static let displayChangeScript = "window.dispatchEvent(new Event('tailremote:displaychange')); 0"
     private var downloads: [ObjectIdentifier: URL] = [:]
+    private var powerObserver: NSObjectProtocol?
 
     init(url: URL, peerName: String, onClose: @escaping () -> Void) {
         self.url = url
@@ -268,6 +271,11 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
         window.collectionBehavior.insert(.fullScreenPrimary)
         window.center()
         window.setFrameAutosaveName("Viewer-\(url.host ?? peerName)")
+        powerObserver = NotificationCenter.default.addObserver(
+            forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.displayRateMayHaveChanged() }
+        }
 
         webView.navigationDelegate = self
         webView.uiDelegate = self
@@ -466,7 +474,20 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
 
     // MARK: Window
 
+    func windowDidChangeScreen(_ notification: Notification) {
+        displayRateMayHaveChanged()
+    }
+
+    private func displayRateMayHaveChanged() {
+        Task { [weak webView] in
+            // The display takes a moment to settle on its new rate.
+            try? await Task.sleep(for: .seconds(2))
+            _ = try? await webView?.evaluateJavaScript(Self.displayChangeScript)
+        }
+    }
+
     func windowWillClose(_ notification: Notification) {
+        powerObserver.map(NotificationCenter.default.removeObserver)
         webView.stopLoading()
         // Tears down the page so the remote session ends with the window.
         webView.loadHTMLString("", baseURL: nil)

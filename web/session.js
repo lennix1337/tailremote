@@ -605,8 +605,10 @@ export function initSession({
         transceiver.setCodecPreferences(sortVideoCodecs(localCodecs, preferred, autoHEVC, preferHdr));
       }
       if (prefs.audio) pc.addTransceiver('audio', { direction: 'recvonly' });
-      // The codec level is fixed for the session, but Data Saver can end within it; a 30 fps level would shrink the picture at 60.
-      const offerMeta = await setViewerOffer(pc, streamGeometry, Math.max(prefs.fps, 60), effectiveCodec, preferHdr);
+      // The codec level is fixed for the session, but the frame rate can rise within it, when Data Saver ends or the Mac
+      // leaves Low Power Mode; a level for the lower rate would shrink the picture.
+      const topFps = display.refreshRate >= 110 ? 120 : display.refreshRate >= 82 ? 90 : 60;
+      const offerMeta = await setViewerOffer(pc, streamGeometry, Math.max(prefs.fps, topFps), effectiveCodec, preferHdr);
       // The browser connects to the private UDP candidate in the host answer.
       if (generation !== version) return;
       const request = {
