@@ -155,6 +155,11 @@ CheckResult checkForUpdates(const std::string& resolvedLang, bool manual,
                             const std::wstring& manifestUrlOverride) {
     CheckResult res;
     res.currentVersion = currentVersion();
+    // Upstream's release would replace this fork's build; scripts/update-from-upstream.sh merges it instead.
+    if (manifestUrlOverride.empty()) {
+        res.ok = true;
+        return res;
+    }
 
     std::string body, err;
     const std::wstring url = manifestUrlOverride.empty() ? std::wstring(kManifestUrl) : manifestUrlOverride;
