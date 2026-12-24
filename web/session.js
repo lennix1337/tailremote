@@ -12,6 +12,7 @@ import {
   setTouchCursorShape,
 } from './overlay.js';
 import { createPresentationWatchdog } from './presentation-watchdog.js';
+import { createSessionGoneCheck } from './session-gone.js';
 
 const AUTO_RECONNECT_DELAYS = [250, 500, 1000, 2000, 3500, 5000];
 const AUTO_RECONNECT_STEADY_DELAY_MS = 5000;
@@ -228,6 +229,7 @@ export function initSession({
     if (!session) return;
     session.stopJb?.();
     session.stopPresentationWatchdog?.();
+    session.stopGoneCheck?.();
     clearFirstFrameWatchdog(session, false);
     session.sendInput?.cancelPending?.();
     if (session === current) {
@@ -532,6 +534,13 @@ export function initSession({
         },
       });
       session.stopPresentationWatchdog = presentationWatchdog.stop;
+      const goneCheck = createSessionGoneCheck({
+        isActive: () => current === session && pc.connectionState === 'connected' && !ov()?.hostUpdating,
+        getSessionId: () => session.id,
+        readDiag: () => readSessionVideoDiag(pc),
+        onGone: () => scheduleAutoReconnect(t('conn.lost')),
+      });
+      session.stopGoneCheck = goneCheck.stop;
       session.resetPresentationWatchdog = presentationWatchdog.reset;
       session.onPresentationPause = presentationWatchdog.onPause;
       session.onPresentationPlaying = presentationWatchdog.onPlaying;
@@ -564,6 +573,7 @@ export function initSession({
           scheduleHide();
           jb.start();
           presentationWatchdog.start();
+          goneCheck.start();
         } else if (pc.connectionState === 'disconnected') {
           jb.stop();
           presentationWatchdog.stop();
