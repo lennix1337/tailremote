@@ -81,6 +81,7 @@ add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../tailrtc" "${CMAKE_CURRENT_BINAR
 
 add_library(rtc STATIC
   host/json/Json.cpp
+  host/rtc/Gamepad.cpp
   host/rtc/Input.cpp
   host/rtc/RtcMedia.cpp
   host/rtc/Session.cpp
@@ -92,7 +93,7 @@ set_target_properties(rtc PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
 target_compile_definitions(rtc PUBLIC _WIN32_WINNT=0x0A00)
 target_compile_options(rtc PUBLIC /utf-8)
 target_link_libraries(rtc PUBLIC media tailrtc ws2_32 iphlpapi
-  ole32 oleaut32 crypt32 bcrypt advapi32 shell32 user32 gdi32 shlwapi uuid mf mfplat mfuuid d3dcompiler dwmapi winmm wtsapi32)
+  ole32 oleaut32 crypt32 bcrypt advapi32 shell32 user32 gdi32 shlwapi uuid mf mfplat mfuuid d3dcompiler dwmapi winmm wtsapi32 cfgmgr32)
 
 if(MSVC)
   # Keep /Ob1 on hot per-frame / per-packet TUs; compile cold control-plane TUs with /Ob0 for size.

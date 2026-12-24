@@ -1,5 +1,6 @@
 #pragma once
 #include "media/CapturePolicy.h"
+#include "Gamepad.h"
 #include "Input.h"
 #include "Loopback.h"
 #include "RtcMedia.h"
@@ -87,6 +88,7 @@ private:
     Rtc& rtc_;
     Display display_;
     Input input_;
+    Gamepad gamepad_;
     tailrtc_t* transport_ = nullptr;
     tailrtc_video_codec_t negotiatedCodec_ = TAILRTC_CODEC_H264;
     CaptureFitPolicy fitPolicy_{};

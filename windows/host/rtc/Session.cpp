@@ -105,6 +105,7 @@ Session::~Session() {
 void Session::closeSession() {
     closed_.store(true, std::memory_order_release);
     input_.close();
+    gamepad_.close();
 }
 
 void Session::onConnectedCb(void* ud) {
@@ -157,6 +158,10 @@ void Session::onDataChannelMessageCb(void* ud, const uint8_t* data, size_t len) 
     self->peerEventCount_.fetch_add(1, std::memory_order_relaxed);
     if (data[0] >= 0x01 && data[0] <= 0x09) {
         self->input_.receiveBinary(data, len);
+        return;
+    }
+    if (data[0] == 0x0A) {
+        self->gamepad_.receive(data, len);
         return;
     }
     std::string_view msg(reinterpret_cast<const char*>(data), len);

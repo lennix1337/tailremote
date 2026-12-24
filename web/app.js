@@ -6,6 +6,7 @@ import { initLanguage, onLanguageChange, t } from './i18n.js';
 import { createZoom, createDesktopView } from './zoom.js';
 import { installInput } from './input.js';
 import { installGameMouse } from './input-game.js';
+import { installGamepad } from './input-gamepad.js';
 import { installTransfer } from './transfer.js';
 import { installMobileUI } from './mobile-ui.js';
 import { installPanels } from './panels.js';
@@ -610,6 +611,7 @@ function startViewer() {
     onRemoteClipboardAction: transfer.noteRemoteClipboardAction,
   });
   gameMouse = installGameMouse({ stage, send: (data) => getCurrent()?.sendInput(data) ?? false });
+  installGamepad({ send: (data) => getCurrent()?.sendInput(data) ?? false, isSupported: () => Boolean(host?.gamepad) });
   panels = installPanels({
     panel,
     toolbar,

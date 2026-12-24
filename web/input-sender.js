@@ -7,6 +7,7 @@ const BIN_KEY_UP = 0x06;
 const BIN_TEXT = 0x07;
 const BIN_MAGNIFY = 0x08;
 const BIN_RELATIVE = 0x09;
+const BIN_GAMEPAD = 0x0a;
 const NO_BUTTON = 0xff;
 
 const BIN_CURSOR_EMBEDDED = 0x10;
@@ -135,6 +136,7 @@ export function clearPendingWheel() {
 export function inputSender(channel, mouseChannel) {
   let pendingMove = null;
   let pendingWheel = null;
+  let pendingPad = null;
   let pendingRelX = 0;
   let pendingRelY = 0;
   let pointerSeq = 0;
@@ -347,6 +349,16 @@ export function inputSender(channel, mouseChannel) {
     view.setInt16(5, dy, true);
     channel.send(view.buffer);
   }
+  // Gamepad: tag, connected, XInput state. Each one replaces the last, so only the newest waits for a busy channel.
+  function flushPad() {
+    if (!pendingPad || (channel.bufferedAmount || 0) > 0) return;
+    const bytes = new Uint8Array(14);
+    bytes[0] = BIN_GAMEPAD;
+    bytes[1] = pendingPad.connected ? 1 : 0;
+    bytes.set(new Uint8Array(pendingPad.report), 2);
+    pendingPad = null;
+    channel.send(bytes);
+  }
   function sendKey(event) {
     const { written } = textEncoder.encodeInto(event.code, keyBytes.subarray(4, 259));
     if (written === 0) return;
@@ -429,6 +441,7 @@ export function inputSender(channel, mouseChannel) {
     }
     if (channel.readyState === 'open') {
       sendRelative(NO_BUTTON, false);
+      flushPad();
       flushWheel();
       flushMove();
       flushDeferredSettle();
@@ -536,7 +549,10 @@ export function inputSender(channel, mouseChannel) {
       return true;
     }
     if (channel.readyState !== 'open') return false;
-    if (event.type === 'relative') {
+    if (event.type === 'gamepad') {
+      pendingPad = event;
+      flushPad();
+    } else if (event.type === 'relative') {
       clearMovePending();
       cancelSettle();
       pendingRelX += event.dx || 0;
