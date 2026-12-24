@@ -22,16 +22,17 @@ function define(name, value) {
 }
 
 // The local clipboard, the host's HTTP routes and the toast are the module's only effects, so each is a recorded fake.
-function setup({ focused = true, respond, refuseWrites = false } = {}) {
-  const env = { focused, refuseWrites, local: null, writes: [], fetches: [], uploads: [], toasts: [], session: { id: 'one' } };
+function setup({ focused = true, background = false, respond, refuseWrites = false } = {}) {
+  const env = { focused, refuseWrites, local: null, texts: [], writes: [], fetches: [], uploads: [], toasts: [], session: { id: 'one' } };
   define('window', { addEventListener() {} });
   define('document', { hidden: false, hasFocus: () => env.focused, addEventListener() {}, getElementById: () => null });
   define('ClipboardItem', FakeClipboardItem);
   define('navigator', {
     clipboard: {
+      writesInBackground: background,
       read: async () => (env.local ? [new FakeClipboardItem({ [PNG]: env.local })] : []),
       readText: async () => '',
-      writeText: async () => {},
+      writeText: async (text) => { env.texts.push(text); },
       write: async ([item]) => {
         const blob = await item.getType(PNG);
         if (env.refuseWrites) throw new Error('refused');
@@ -112,6 +113,27 @@ test('an unfocused viewer offers the image instead of fetching it', async () => 
   env.toasts[0].onAction();
   for (let i = 0; i < 20 && !env.writes.length; i++) await flush();
   assert.deepEqual(await bytesOf(env.writes[0]), [4]);
+});
+
+test('text copied on the host while the viewer is unfocused is written only where the app allows it', async () => {
+  const browser = setup({ focused: false });
+  await browser.clipboard.handleRemoteMessage({ type: 'clipboard-text', text: 'copied' });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.deepEqual(browser.texts, []);
+  assert.equal(browser.toasts.length, 1);
+
+  const app = setup({ focused: false, background: true });
+  await app.clipboard.handleRemoteMessage({ type: 'clipboard-text', text: 'copied' });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.deepEqual(app.texts, ['copied']);
+  assert.equal(app.toasts.length, 0);
+});
+
+test('an image copied on the host while the app viewer is unfocused is written', async () => {
+  const env = setup({ focused: false, background: true, respond: () => image([4]) });
+  await env.clipboard.handleRemoteMessage({ type: 'clipboard-rich', image: true });
+  assert.deepEqual(await bytesOf(env.writes[0]), [4]);
+  assert.equal(env.toasts.length, 0);
 });
 
 test('host failures and refused writes are shown', async () => {

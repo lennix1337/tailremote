@@ -101,7 +101,6 @@ final class ViewerWindowTests: XCTestCase {
         let tiff = try XCTUnwrap(NSBitmapImageRep(data: png)?.tiffRepresentation)
         for (webView, data) in [
             (await page(allowedHost: "other.test"), png),
-            (await page(active: false), png),
             (await page(), tiff),
             (await page(), Data("not an image".utf8))
         ] {
@@ -109,6 +108,22 @@ final class ViewerWindowTests: XCTestCase {
             XCTAssertNotEqual(result, "written")
             XCTAssertEqual(pasteboard.string(forType: .string), "kept")
         }
+    }
+
+    func testAnUnfocusedWindowCanWriteTheClipboardButNotReadIt() async throws {
+        let webView = await page(active: false)
+        let flag = try await run("return navigator.clipboard.writesInBackground", in: webView)
+        XCTAssertEqual(flag as? Bool, true)
+        _ = try await run("await navigator.clipboard.writeText('do PC ✓')", in: webView)
+        XCTAssertEqual(pasteboard.string(forType: .string), "do PC ✓")
+        for read in ["readText", "read"] {
+            let result = try await run("try { await navigator.clipboard.\(read)(); return 'read' } catch { return 'refused' }", in: webView)
+            XCTAssertEqual(result as? String, "refused", read)
+        }
+        let png = try samplePNG()
+        let result = try await writeImage(png, in: webView)
+        XCTAssertEqual(result, "written")
+        XCTAssertEqual(pasteboard.data(forType: .png), png)
     }
 
     func testClipboardImagesAreBounded() throws {

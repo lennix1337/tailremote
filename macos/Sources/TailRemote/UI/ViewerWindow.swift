@@ -90,6 +90,7 @@ final class ViewerClipboard: NSObject, WKScriptMessageHandlerWithReply {
         },
       });
       Object.defineProperty(navigator, 'clipboard', { value: {
+        writesInBackground: true,
         readText: () => call('readText'),
         writeText: (text) => call('writeText', String(text)),
         read: async () => {
@@ -124,11 +125,16 @@ final class ViewerClipboard: NSObject, WKScriptMessageHandlerWithReply {
         _ controller: WKUserContentController,
         didReceive message: WKScriptMessage
     ) async -> (Any?, String?) {
-        guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == host, isActive() else {
-            return (nil, "Clipboard is only available to the focused desktop")
+        guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == host else {
+            return (nil, "Clipboard is only available to the desktop's own page")
         }
         let body = message.body as? [String: Any]
-        switch body?["op"] as? String {
+        let op = body?["op"] as? String
+        // Something copied on the PC may arrive while another Mac app has the focus, so only reading needs it.
+        guard isActive() || op == "writeText" || op == "writeImage" else {
+            return (nil, "Clipboard can only be read by the focused desktop")
+        }
+        switch op {
         case "readText":
             return (pasteboard.string(forType: .string) ?? "", nil)
         case "writeText":

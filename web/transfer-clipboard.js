@@ -484,6 +484,11 @@ export function installClipboard({
     return next;
   }
 
+  // Browsers refuse clipboard writes from an unfocused page. The Mac app's own clipboard bridge accepts them.
+  const canWriteNow = () =>
+    navigator.clipboard?.writesInBackground === true ||
+    !(document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus()));
+
   function snapshotLocalForRemoteOwnership(version) {
     remoteOwnsClipboard = true;
     leftSinceRemoteOwnership = Boolean(document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus()));
@@ -580,7 +585,7 @@ export function installClipboard({
     };
     if (
       !navigator.clipboard?.writeText ||
-      (!fromUserGesture && (document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus())))
+      (!fromUserGesture && !canWriteNow())
     ) {
       snapshotLocalForRemoteOwnership(version);
       showCopyToast();
@@ -621,7 +626,7 @@ export function installClipboard({
         autoHideMs: 8000,
       });
     };
-    if (!fromUserGesture && (document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus()))) {
+    if (!fromUserGesture && !canWriteNow()) {
       offerCopy();
       return;
     }
