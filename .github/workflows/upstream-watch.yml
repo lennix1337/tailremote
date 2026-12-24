@@ -1,6 +1,7 @@
 name: Upstream release watch
 
-# Opens an issue, assigned to the fork's owner, when upstream publishes a release this fork does not have yet.
+# Opens an issue, assigned to the fork's owner, when upstream publishes a release this fork does not have yet,
+# then comments whether it merges and passes the tests. The notice does not wait for a macOS runner.
 on:
   schedule:
     - cron: "17 11 * * *"
@@ -12,38 +13,54 @@ permissions:
 
 concurrency: upstream-watch
 
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
 jobs:
-  watch:
+  notify:
     if: github.repository != 'LewisOrton/tailremote'
-    runs-on: macos-26
-    timeout-minutes: 45
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      issue: ${{ steps.find.outputs.issue }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Find a new release
+      - name: Report a new release
         id: find
         run: |
           tag=$(gh release view --repo LewisOrton/tailremote --json tagName --jq .tagName)
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected tag: $tag"; exit 1; }
           title="TailRemote $tag available"
-          git fetch --quiet --no-tags https://github.com/LewisOrton/tailremote.git "refs/tags/$tag:refs/tags/$tag" || true
+          git fetch --quiet --no-tags https://github.com/LewisOrton/tailremote.git "+refs/tags/$tag:refs/tags/$tag"
           known=$(gh issue list --state all --limit 200 --json title --jq "any(.[]; .title == \"$title\")")
           if git merge-base --is-ancestor "$tag" HEAD || [[ "$known" == true ]]; then
             echo "Nothing new: $tag"
-          else
-            echo "tag=$tag" >> "$GITHUB_OUTPUT"
-            echo "title=$title" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-      - name: Try the merge and report
-        if: steps.find.outputs.tag
+          url=$(gh issue create --title "$title" --assignee "$GITHUB_REPOSITORY_OWNER" --body "[Release notes](https://github.com/LewisOrton/tailremote/releases/tag/$tag)
+
+          Update this Mac: \`./scripts/update-from-upstream.sh --install\`
+
+          The merge and test result follows as a comment.")
+          echo "issue=${url##*/}" >> "$GITHUB_OUTPUT"
+
+  try-merge:
+    needs: notify
+    if: needs.notify.outputs.issue
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Merge, test and comment
         env:
-          TAG: ${{ steps.find.outputs.tag }}
-          TITLE: ${{ steps.find.outputs.title }}
+          ISSUE: ${{ needs.notify.outputs.issue }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -53,11 +70,6 @@ jobs:
             0) result="Merges cleanly and passes the tests." ;;
             3) result="Conflicts with this fork and needs a manual merge." ;;
             4) result="Merges, but the build or tests fail." ;;
-            *) exit "$code" ;;
+            *) result="The check itself failed (exit $code)." ;;
           esac
-          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          gh issue create --title "$TITLE" --assignee "$GITHUB_REPOSITORY_OWNER" --body "$result
-
-          Update this Mac: \`./scripts/update-from-upstream.sh --install\`
-
-          [Release notes](https://github.com/LewisOrton/tailremote/releases/tag/$TAG) · [Test log]($run)"
+          gh issue comment "$ISSUE" --body "$result [Log]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"

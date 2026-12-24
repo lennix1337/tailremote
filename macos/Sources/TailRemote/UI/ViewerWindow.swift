@@ -77,7 +77,7 @@ struct ViewerText {
 final class ViewerClipboard: NSObject, WKScriptMessageHandlerWithReply {
     static let handlerName = "clipboard"
     /// The Windows host's limit for an encoded clipboard image.
-    static let maxImageBytes = 32 * 1024 * 1024
+    nonisolated static let maxImageBytes = 32 * 1024 * 1024
     static let script = """
     (() => {
       const call = (op, text) => webkit.messageHandlers.clipboard.postMessage({ op, text });
