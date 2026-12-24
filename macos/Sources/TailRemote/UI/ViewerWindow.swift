@@ -345,6 +345,11 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
         window.makeFirstResponder(webView)
     }
 
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        // Low Power Mode blocks video that starts without a click. A script run by the app counts as one.
+        webView.evaluateJavaScript("document.getElementById('screen')?.play().catch(() => {}); 0")
+    }
+
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         // Raised when a navigation turns into a download or is replaced by a newer one; neither is a failure.
         let nsError = error as NSError
