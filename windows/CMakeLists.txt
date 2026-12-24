@@ -154,6 +154,7 @@ add_library(host STATIC
   host/updater/UpdaterApply.cpp
   host/VirtualDisplay.cpp
   host/VirtualDisplayPackage.cpp
+  host/GamepadDriver.cpp
 )
 target_link_libraries(host PUBLIC rtc winhttp wtsapi32 wintrust version setupapi cfgmgr32 newdev windowscodecs powrprof)
 

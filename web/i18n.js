@@ -1,4 +1,4 @@
-export const I18N_VERSION = 'ea269055b7e2';
+export const I18N_VERSION = '7bd2a568cab4';
 
 export const SUPPORTED_LOCALES = [
   'en',
@@ -108,6 +108,10 @@ const EN_DICT = {
   "panel.sendCad": "Send Ctrl+Alt+Del",
   "panel.gameMouse": "Game mouse",
   "panel.gameMouseDesc": "Turns the camera freely in games. Press Esc to free the mouse, click to return.",
+  "panel.gamepadInstall": "Install controller support",
+  "panel.gamepadInstallDesc": "Lets games on this PC use the controller connected here. Installs the ViGEmBus driver.",
+  "panel.gamepadInstalling": "Installing…",
+  "panel.gamepadReady": "Controller support is ready. Press a button on the controller.",
   "sas.requiresUnlock": "Enable Remote Unlock in the Windows TailRemote app to send Ctrl+Alt+Del.",
   "panel.advanced": "Advanced & diagnostics",
   "panel.codec": "Codec",

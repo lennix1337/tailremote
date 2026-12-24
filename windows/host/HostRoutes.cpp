@@ -1,5 +1,6 @@
 #include "HostInternal.h"
 #include "DisplayModes.h"
+#include "GamepadDriver.h"
 #include "media/DesktopSync.h"
 #include "Service.h"
 #include "VirtualDisplay.h"
@@ -306,6 +307,7 @@ void registerCommonRoutes(http::Server& srv, bool isDirect, HostState& state) {
                .set("remoteUnlock", hasService)
                .set("relativeMouse", true)
                .set("gamepad", Gamepad::available())
+               .set("gamepadInstallable", vdd::isProcessElevated())
                .set("displayModes", physicalModes)
                .set("virtualDisplays", physicalModes)
                .set("virtualDisplayDriverInstalled", vddState != vdd::DriverState::NotInstalled)
@@ -607,6 +609,13 @@ void registerCommonRoutes(http::Server& srv, bool isDirect, HostState& state) {
         for (const auto& s : toNotify) s->displayChanged();
         reply(res, responseDoc);
     };
+    srv.Post("/api/gamepad-driver", [](const Req&, Res& res) {
+        std::string error;
+        if (!gamepad_driver::install(error)) return replyError(res, error, 500);
+        auto doc = MutJsonDoc::object();
+        doc.root().set("gamepad", true);
+        reply(res, doc);
+    });
     srv.Post("/api/displays", [&](const Req& r, Res& res) {
         if (!physicalModes) return replyError(res, "Virtual displays unavailable", 404);
         auto bodyDoc = parseBody(r.body);
