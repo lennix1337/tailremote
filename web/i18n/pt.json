@@ -133,6 +133,8 @@
   "mode.restore": "Restaurar",
   "mode.useVirtual": "Usar uma tela virtual",
   "mode.hostResolution": "Resolução do host",
+  "mode.fitHost": "Ajustar a esta tela",
+  "mode.fitHostDesc": "Muda a resolução do PC durante a conexão quando o monitor dele tem um formato muito diferente. Volta ao normal ao desconectar.",
   "transfer.uploadFailed": "Falha no envio.",
   "transfer.networkError": "Erro de rede durante o envio.",
   "transfer.copiedOn": "Copiado em {name}",

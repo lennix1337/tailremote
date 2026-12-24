@@ -97,6 +97,7 @@ export async function readInboundVideoDiag(pc, onStats) {
 
 export function initSession({
   touchViewer,
+  fitHostMode,
   getHost,
   getDisplay,
   getPrefs,
@@ -316,6 +317,8 @@ export function initSession({
     }
     try {
       if (!window.RTCPeerConnection) throw new Error(t('conn.noWebRTC'));
+      await fitHostMode();
+      if (generation !== version) return;
       const pc = new RTCPeerConnection({ iceServers: [] });
       const channel = pc.createDataChannel('input');
       channel.binaryType = 'arraybuffer';

@@ -133,6 +133,8 @@
   "mode.restore": "恢復預設",
   "mode.useVirtual": "改用虛擬顯示器",
   "mode.hostResolution": "主機解析度",
+  "mode.fitHost": "配合此螢幕",
+  "mode.fitHostDesc": "當電腦螢幕的形狀差異很大時，在連線期間變更其解析度。中斷連線後恢復。",
   "transfer.uploadFailed": "上傳失敗。",
   "transfer.networkError": "上傳時發生網路錯誤。",
   "transfer.copiedOn": "已在 {name} 上複製",

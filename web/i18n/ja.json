@@ -133,6 +133,8 @@
   "mode.restore": "元に戻す",
   "mode.useVirtual": "仮想ディスプレイを使用",
   "mode.hostResolution": "ホスト解像度",
+  "mode.fitHost": "この画面に合わせる",
+  "mode.fitHostDesc": "PC のモニターの縦横比が大きく異なる場合、接続中だけ解像度を変更します。切断すると元に戻ります。",
   "transfer.uploadFailed": "アップロードに失敗しました。",
   "transfer.networkError": "アップロード中にネットワークエラーが発生しました。",
   "transfer.copiedOn": "{name} でコピーされました",

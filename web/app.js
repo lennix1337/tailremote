@@ -1,6 +1,6 @@
 import { api } from './api.js';
 import { setAudioOffer } from './codec.js';
-import { resolveOfferMaxSize, sameOfferMaxSize, viewerMatchTarget } from './display-mode.js';
+import { pickHostMode, resolveOfferMaxSize, sameOfferMaxSize, viewerMatchTarget } from './display-mode.js';
 import { installDisplaySwitcher } from './display-switcher.js';
 import { initLanguage, onLanguageChange, t } from './i18n.js';
 import { createZoom, createDesktopView } from './zoom.js';
@@ -50,6 +50,7 @@ const DEFAULTS = {
   audio: true,
   touch: 'mouse',
   view: 'fit',
+  fitHost: true,
   hud: false,
   hdr: false,
 };
@@ -544,7 +545,27 @@ function startViewer() {
     };
   }
 
+  // The host puts its own resolution back by itself once nobody is connected, so every connection asks again.
+  const hostModes = new Map();
+  async function fitHostMode() {
+    const target = display;
+    if (!target || !prefs?.fitHost || touchViewer || host?.platform !== 'windows' || host.displayModes === false || target.isVirtual) return;
+    const path = '/api/displays/' + encodeURIComponent(target.id);
+    try {
+      if (!hostModes.has(target.id)) hostModes.set(target.id, await api(path + '/modes'));
+      const mode = pickHostMode(hostModes.get(target.id), viewerMatchTarget('windows'));
+      if (!mode) return;
+      const updated = await api(path + '/mode', 'POST', mode);
+      if (display !== target) return;
+      setDisplay(updated);
+      refreshBadges();
+    } catch {
+      // The picture is still usable at the host's own resolution.
+    }
+  }
+
   session = initSession({
+    fitHostMode,
     touchViewer,
     getHost,
     getDisplay,

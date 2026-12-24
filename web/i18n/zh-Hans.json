@@ -133,6 +133,8 @@
   "mode.restore": "恢复默认",
   "mode.useVirtual": "改用虚拟显示器",
   "mode.hostResolution": "主机分辨率",
+  "mode.fitHost": "适应此屏幕",
+  "mode.fitHostDesc": "当电脑显示器的形状差别很大时，在连接期间更改其分辨率。断开后恢复。",
   "transfer.uploadFailed": "上传失败。",
   "transfer.networkError": "上传时发生网络错误。",
   "transfer.copiedOn": "已在 {name} 上复制",

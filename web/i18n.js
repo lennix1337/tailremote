@@ -1,4 +1,4 @@
-export const I18N_VERSION = '759c6760e7be';
+export const I18N_VERSION = '040dd68d0ea2';
 
 export const SUPPORTED_LOCALES = [
   'en',
@@ -153,6 +153,8 @@ const EN_DICT = {
   "mode.restore": "Restore",
   "mode.useVirtual": "Use a virtual display",
   "mode.hostResolution": "Host resolution",
+  "mode.fitHost": "Fit this screen",
+  "mode.fitHostDesc": "Changes the PC’s resolution while connected when its monitor has a very different shape. It goes back when you disconnect.",
   "transfer.uploadFailed": "Upload failed.",
   "transfer.networkError": "Network error during upload.",
   "transfer.copiedOn": "Copied on {name}",

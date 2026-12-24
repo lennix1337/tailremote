@@ -119,6 +119,22 @@ export function sameOfferMaxSize(a, b) {
   return a.maxWidth === b.maxWidth && a.maxHeight === b.maxHeight;
 }
 
+// The host resolution that suits this screen, or null when the host's own shape already fits well enough.
+// Reads the widest mode as the monitor's own, since the current one may be an earlier choice made here.
+export function pickHostMode(modes, viewer) {
+  if (!Array.isArray(modes) || !modes.length || !(viewer.width > 0 && viewer.height > 0)) return null;
+  const filled = ({ width, height }) => {
+    const ratio = (width / height) / (viewer.width / viewer.height);
+    return Math.min(ratio, 1 / ratio);
+  };
+  const pixels = ({ width, height }) => width * height;
+  const native = modes.reduce((best, mode) => (pixels(mode) > pixels(best) ? mode : best));
+  if (filled(native) >= 0.8) return null;
+  return modes
+    .filter((mode) => filled(mode) >= 0.9 && mode.height >= 720 && pixels(mode) <= pixels(viewer))
+    .reduce((best, mode) => (!best || pixels(mode) > pixels(best) ? mode : best), null);
+}
+
 export function displayModeControls(content, id, onChange, initialHost) {
   const box = document.getElementById('displayMode').content.firstElementChild.cloneNode(true);
   applyDomI18n(box);

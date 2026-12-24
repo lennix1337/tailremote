@@ -133,6 +133,8 @@
   "mode.restore": "복원",
   "mode.useVirtual": "가상 디스플레이 사용",
   "mode.hostResolution": "호스트 해상도",
+  "mode.fitHost": "이 화면에 맞추기",
+  "mode.fitHostDesc": "PC 모니터의 비율이 크게 다르면 연결 중에만 해상도를 변경합니다. 연결을 끊으면 원래대로 돌아갑니다.",
   "transfer.uploadFailed": "업로드에 실패했습니다.",
   "transfer.networkError": "업로드 중 네트워크 오류가 발생했습니다.",
   "transfer.copiedOn": "{name}에서 복사됨",

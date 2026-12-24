@@ -321,6 +321,7 @@ export function installPanels({
       hostSnapshot.displayModes !== false &&
       (hostSnapshot.platform !== 'linux' || Boolean(getDisplay()?.isVirtual));
     let modeHost = null;
+    let syncFitHost = null;
     const geometryChanged = (a, b) =>
       !a || !b || a.width !== b.width || a.height !== b.height || a.pixelWidth !== b.pixelWidth || a.pixelHeight !== b.pixelHeight;
     const renderModeControls = (hostData) => {
@@ -342,6 +343,12 @@ export function installPanels({
         setDisplay(updated);
         refreshBadges();
         if (!touchViewer && getPrefs() && (applied || resized)) zoom.setViewMode(getPrefs().view);
+        if (applied && getPrefs()?.fitHost) {
+          // A resolution chosen by hand wins over the automatic one.
+          getPrefs().fitHost = false;
+          save();
+          syncFitHost?.();
+        }
         if (listBox.isConnected) {
           const activeMeta = listBox.querySelector('.displayRow.active .rowMeta');
           if (activeMeta) activeMeta.textContent = formatDisplayMeta(updated);
@@ -385,6 +392,29 @@ export function installPanels({
             zoom.setViewMode(mode);
           },
         );
+      }
+      if (showModes && !touchViewer && hostSnapshot.platform === 'windows' && !getDisplay()?.isVirtual) {
+        const row = segmentedField(controlsBox, t('mode.fitHost'), [['off', t('panel.off')], ['on', t('panel.on')]],
+          getPrefs()?.fitHost ? 'on' : 'off', async (value) => {
+            const prefs = getPrefs();
+            const enabled = value === 'on';
+            if (!prefs || prefs.fitHost === enabled) return;
+            prefs.fitHost = enabled;
+            save();
+            if (!enabled) {
+              try {
+                setDisplay(await api('/api/displays/' + encodeURIComponent(getDisplay().id) + '/mode', 'POST', { restore: true }));
+              } catch (error) {
+                showToast?.(error.message, 5000);
+              }
+            }
+            await connect();
+            if (row.isConnected) renderModeControls(getHost());
+          });
+        syncFitHost = () => {
+          row.querySelectorAll('button').forEach((button, index) => button.setAttribute('aria-pressed', String((index === 1) === getPrefs().fitHost)));
+        };
+        controlsBox.append(el('p', t('mode.fitHostDesc'), 'sub'));
       }
       if (showModes) {
         modeHost = el('div', null, 'modeHost');

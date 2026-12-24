@@ -133,6 +133,8 @@
   "mode.restore": "Wiederherstellen",
   "mode.useVirtual": "Virtuellen Bildschirm nutzen",
   "mode.hostResolution": "Host-Auflösung",
+  "mode.fitHost": "An diesen Bildschirm anpassen",
+  "mode.fitHostDesc": "Ändert die Auflösung des PCs während der Verbindung, wenn sein Monitor ein ganz anderes Format hat. Beim Trennen wird sie zurückgesetzt.",
   "transfer.uploadFailed": "Upload fehlgeschlagen.",
   "transfer.networkError": "Netzwerkfehler beim Hochladen.",
   "transfer.copiedOn": "Auf {name} kopiert",
