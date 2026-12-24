@@ -9,6 +9,10 @@ cd "$(dirname "$0")/.."
 # With Xcode selected, plain xcrun can still look for a Command Line Tools SDK that is not installed.
 xcrun --show-sdk-version >/dev/null 2>&1 || export SDKROOT=macosx
 
+# These tests open real windows and take the keyboard focus, so only CI runs them.
+skip=()
+[[ -n "${CI:-}" ]] || skip=(--skip UpdaterMenuTests)
+
 check=0 install=0
 for arg in "$@"; do
     case "$arg" in
@@ -39,7 +43,7 @@ else
         exit 3
     fi
     if ! { ./tailrtc/scripts/build_mbedtls_min.sh &&
-        TAILREMOTE_SKIP_WEBRTC=1 swift test --package-path macos --filter HostHTTPServerTests; }; then
+        TAILREMOTE_SKIP_WEBRTC=1 swift test --package-path macos --filter HostHTTPServerTests ${skip[@]+"${skip[@]}"}; }; then
         git checkout --quiet -- macos/Package.resolved
         git reset --keep "$before"
         echo "$tag merges, but its build or tests fail here." >&2
