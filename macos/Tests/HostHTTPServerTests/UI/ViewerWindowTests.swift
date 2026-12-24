@@ -154,6 +154,16 @@ final class ViewerWindowTests: XCTestCase {
         print("viewer codecs:", Set(codecs ?? []).sorted())
     }
 
+    func testPageCannotChangeTheJitterBufferTarget() async throws {
+        let webView = await page()
+        let present = "'jitterBufferTarget' in RTCRtpReceiver.prototype"
+        let before = try await webView.evaluateJavaScript(present) as? Bool
+        XCTAssertEqual(before, true)
+        _ = try await webView.evaluateJavaScript("\(ViewerWindowController.videoScript); 0")
+        let after = try await webView.evaluateJavaScript(present) as? Bool
+        XCTAssertEqual(after, false)
+    }
+
     func testUnreachableDesktopOffersRetry() async throws {
         var closed = false
         // Nothing listens on this port, so the connection is refused at once.

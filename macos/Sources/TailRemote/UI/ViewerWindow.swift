@@ -203,6 +203,9 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
     private let titleLabel: NSTextField
     private let detailLabel: NSTextField
     let retryButton: NSButton
+    /// WebKit stops presenting decoded frames once a receiver's jitterBufferTarget returns to null, which the page
+    /// does whenever latency settles. Without the property the page leaves the delay to WebKit.
+    static let videoScript = "delete RTCRtpReceiver.prototype.jitterBufferTarget"
     private var downloads: [ObjectIdentifier: URL] = [:]
 
     init(url: URL, peerName: String, onClose: @escaping () -> Void) {
@@ -219,6 +222,9 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
         self.window = window
         let configuration = WKWebViewConfiguration()
         configuration.mediaTypesRequiringUserActionForPlayback = []
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: Self.videoScript, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        )
         configuration.userContentController.addUserScript(
             WKUserScript(source: ViewerClipboard.script, injectionTime: .atDocumentStart, forMainFrameOnly: true)
         )
