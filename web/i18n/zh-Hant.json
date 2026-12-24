@@ -100,7 +100,7 @@
   "panel.gamepadReady": "控制器支援已就緒。請按控制器上的任一按鈕。",
   "panel.microphoneInstall": "安裝麥克風支援",
   "panel.microphoneInstallDesc": "讓此電腦上的應用程式聽到此裝置的麥克風。將安裝 VB-CABLE 驅動程式。",
-  "panel.microphoneReady": "麥克風已就緒。請在工具列中開啟，然後在電腦的應用程式中選擇「CABLE Output」作為麥克風。",
+  "panel.microphoneReady": "麥克風已就緒。請在工具列中開啟：開啟期間，它就是此電腦的預設麥克風。",
   "sas.requiresUnlock": "請在 Windows 端 TailRemote 應用程式中開啟「遠端解鎖」以傳送 Ctrl+Alt+Del。",
   "panel.advanced": "進階與診斷",
   "panel.codec": "編碼器",

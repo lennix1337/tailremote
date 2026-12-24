@@ -100,7 +100,7 @@
   "panel.gamepadReady": "Suporte a controle pronto. Aperte um botão do controle.",
   "panel.microphoneInstall": "Instalar suporte a microfone",
   "panel.microphoneInstallDesc": "Permite que os apps deste PC ouçam o microfone deste dispositivo. Instala o driver VB-CABLE.",
-  "panel.microphoneReady": "Suporte a microfone pronto. Ligue na barra e escolha “CABLE Output” como microfone no app do PC.",
+  "panel.microphoneReady": "Suporte a microfone pronto. Ligue na barra: enquanto estiver ligado, ele é o microfone padrão deste PC.",
   "sas.requiresUnlock": "Ative o Desbloqueio Remoto no app TailRemote para Windows para enviar Ctrl+Alt+Del.",
   "panel.advanced": "Avançado e diagnóstico",
   "panel.codec": "Codec",

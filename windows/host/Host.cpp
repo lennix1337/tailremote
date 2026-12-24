@@ -277,6 +277,7 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
         }
         return outputs;
     };
+    if (!test) Microphone::restoreDefault();
     auto restoreModes = [&] {
         bool complete=true;
         for (auto& d : state.available()) if (!modes::restore(d)) complete=false;

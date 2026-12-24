@@ -100,7 +100,7 @@
   "panel.gamepadReady": "手柄支持已就绪。请按手柄上的任意按钮。",
   "panel.microphoneInstall": "安装麦克风支持",
   "panel.microphoneInstallDesc": "让此电脑上的应用听到此设备的麦克风。将安装 VB-CABLE 驱动程序。",
-  "panel.microphoneReady": "麦克风已就绪。请在工具栏中开启，然后在电脑的应用中选择“CABLE Output”作为麦克风。",
+  "panel.microphoneReady": "麦克风已就绪。请在工具栏中开启：开启期间，它就是此电脑的默认麦克风。",
   "sas.requiresUnlock": "请在 Windows 端 TailRemote 中开启「远程解锁」后，再发送 Ctrl+Alt+Del。",
   "panel.advanced": "高级与诊断",
   "panel.codec": "编码器",

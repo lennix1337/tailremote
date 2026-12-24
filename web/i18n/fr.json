@@ -100,7 +100,7 @@
   "panel.gamepadReady": "La manette est prête. Appuyez sur un bouton de la manette.",
   "panel.microphoneInstall": "Installer la prise en charge du micro",
   "panel.microphoneInstallDesc": "Permet aux apps de ce PC d’entendre le micro de cet appareil. Installe le pilote VB-CABLE.",
-  "panel.microphoneReady": "Le micro est prêt. Activez-le dans la barre, puis choisissez « CABLE Output » comme micro dans l’app du PC.",
+  "panel.microphoneReady": "Le micro est prêt. Activez-le dans la barre : tant qu’il est actif, c’est le micro par défaut de ce PC.",
   "sas.requiresUnlock": "Activez le déverrouillage à distance dans l’app Windows TailRemote pour envoyer Ctrl+Alt+Suppr.",
   "panel.advanced": "Avancé et diagnostics",
   "panel.codec": "Codec",

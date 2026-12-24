@@ -1,4 +1,4 @@
-export const I18N_VERSION = '040dd68d0ea2';
+export const I18N_VERSION = '44943c94d18f';
 
 export const SUPPORTED_LOCALES = [
   'en',
@@ -120,7 +120,7 @@ const EN_DICT = {
   "panel.gamepadReady": "Controller support is ready. Press a button on the controller.",
   "panel.microphoneInstall": "Install microphone support",
   "panel.microphoneInstallDesc": "Lets apps on this PC hear the microphone of this device. Installs the VB-CABLE driver.",
-  "panel.microphoneReady": "Microphone support is ready. Turn it on in the toolbar, then choose “CABLE Output” as the microphone in the app on the PC.",
+  "panel.microphoneReady": "Microphone support is ready. Turn it on in the toolbar: while it is on, it is this PC’s default microphone.",
   "sas.requiresUnlock": "Enable Remote Unlock in the Windows TailRemote app to send Ctrl+Alt+Del.",
   "panel.advanced": "Advanced & diagnostics",
   "panel.codec": "Codec",

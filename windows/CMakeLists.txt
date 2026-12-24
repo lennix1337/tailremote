@@ -87,6 +87,7 @@ add_library(rtc STATIC
   host/rtc/Session.cpp
   host/rtc/Loopback.cpp
   host/rtc/Microphone.cpp
+  host/rtc/DefaultAudio.cpp
   ../shared/TailOpus.c
 )
 target_include_directories(rtc PRIVATE ../shared)

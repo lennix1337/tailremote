@@ -100,7 +100,7 @@
   "panel.gamepadReady": "コントローラーの準備ができました。ボタンを押してください。",
   "panel.microphoneInstall": "マイク対応をインストール",
   "panel.microphoneInstallDesc": "この PC のアプリで、このデバイスのマイクを使えるようにします。VB-CABLE ドライバーをインストールします。",
-  "panel.microphoneReady": "マイクの準備ができました。ツールバーでオンにし、PC のアプリで「CABLE Output」をマイクに選んでください。",
+  "panel.microphoneReady": "マイクの準備ができました。ツールバーでオンにしている間、この PC の既定のマイクになります。",
   "sas.requiresUnlock": "Ctrl+Alt+Del を送信するには、Windows 版 TailRemote アプリでリモートロック解除を有効にしてください。",
   "panel.advanced": "詳細と診断",
   "panel.codec": "コーデック",

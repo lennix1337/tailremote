@@ -4,66 +4,34 @@
 #include "VirtualDisplay.h"
 #include "VirtualDisplayInternal.h"
 #include "WinFs.h"
+#include "rtc/DefaultAudio.h"
 #include "rtc/Microphone.h"
 #include "updater/Updater.h"
 #include <windows.h>
-#include <mmdeviceapi.h>
-#include <wrl/client.h>
 #include <mutex>
-
-using Microsoft::WRL::ComPtr;
 
 namespace tv::microphone_driver {
 namespace {
 constexpr wchar_t kUrl[] = L"https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip";
 constexpr char kSha256[] = "b950e39f01af1d04ea623c8f6d8eb9b6ea5c477c637295fabf20631c85116bfb";
 
-// Undocumented, but it is what the Windows sound settings call to change a default device.
-struct __declspec(uuid("f8679f50-850a-41cf-9c72-430f290290c8")) IPolicyConfig : IUnknown {
-    virtual HRESULT STDMETHODCALLTYPE GetMixFormat() = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetDeviceFormat() = 0;
-    virtual HRESULT STDMETHODCALLTYPE ResetDeviceFormat() = 0;
-    virtual HRESULT STDMETHODCALLTYPE SetDeviceFormat() = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetProcessingPeriod() = 0;
-    virtual HRESULT STDMETHODCALLTYPE SetProcessingPeriod() = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetShareMode() = 0;
-    virtual HRESULT STDMETHODCALLTYPE SetShareMode() = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetPropertyValue() = 0;
-    virtual HRESULT STDMETHODCALLTYPE SetPropertyValue() = 0;
-    virtual HRESULT STDMETHODCALLTYPE SetDefaultEndpoint(LPCWSTR id, ERole role) = 0;
-};
-constexpr CLSID kPolicyConfigClient = {
-    0x870af99c, 0x171d, 0x4f9e, {0xaf, 0x0d, 0xe6, 0x3d, 0xf4, 0x0c, 0x2b, 0xc9}};
-
 // A new sound device can make itself the default, which would send the PC's sound into the cable.
 class DefaultDevices {
 public:
-    DefaultDevices() { each([](std::wstring& saved, const std::wstring& now, ERole) { saved = now; }); }
+    DefaultDevices() {
+        each([&](std::wstring& saved, EDataFlow flow, ERole role) { saved = default_audio::get(flow, role); });
+    }
     void restore() {
-        ComPtr<IPolicyConfig> policy;
-        if (FAILED(CoCreateInstance(kPolicyConfigClient, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&policy)))) return;
-        each([&](std::wstring& saved, const std::wstring& now, ERole role) {
-            if (!saved.empty() && saved != now) policy->SetDefaultEndpoint(saved.c_str(), role);
+        each([&](std::wstring& saved, EDataFlow flow, ERole role) {
+            if (!saved.empty() && saved != default_audio::get(flow, role)) default_audio::set(saved, role);
         });
     }
 
 private:
     template <typename F> void each(F&& apply) {
-        ComPtr<IMMDeviceEnumerator> endpoints;
-        if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&endpoints)))) return;
-        for (int flow = 0; flow < 2; ++flow) {
-            for (int role = 0; role < ERole_enum_count; ++role) {
-                ComPtr<IMMDevice> device;
-                LPWSTR id = nullptr;
-                std::wstring now;
-                if (SUCCEEDED(endpoints->GetDefaultAudioEndpoint(EDataFlow(flow), ERole(role), &device)) &&
-                    SUCCEEDED(device->GetId(&id))) {
-                    now = id;
-                    CoTaskMemFree(id);
-                }
-                apply(ids_[flow][role], now, ERole(role));
-            }
-        }
+        for (int flow = 0; flow < 2; ++flow)
+            for (int role = 0; role < ERole_enum_count; ++role)
+                apply(ids_[flow][role], EDataFlow(flow), ERole(role));
     }
     std::wstring ids_[2][ERole_enum_count];
 };

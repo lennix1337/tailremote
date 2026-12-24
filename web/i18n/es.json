@@ -100,7 +100,7 @@
   "panel.gamepadReady": "El mando está listo. Pulsa un botón del mando.",
   "panel.microphoneInstall": "Instalar compatibilidad con micrófono",
   "panel.microphoneInstallDesc": "Permite que las apps de este PC oigan el micrófono de este dispositivo. Instala el controlador VB-CABLE.",
-  "panel.microphoneReady": "El micrófono está listo. Actívalo en la barra y elige “CABLE Output” como micrófono en la app del PC.",
+  "panel.microphoneReady": "El micrófono está listo. Actívalo en la barra: mientras esté activo, será el micrófono predeterminado de este PC.",
   "sas.requiresUnlock": "Activa el desbloqueo remoto en la app de TailRemote para Windows para enviar Ctrl+Alt+Supr.",
   "panel.advanced": "Avanzado y diagnóstico",
   "panel.codec": "Códec",

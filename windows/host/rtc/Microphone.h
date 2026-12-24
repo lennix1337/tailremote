@@ -15,6 +15,8 @@ public:
     Microphone& operator=(const Microphone&) = delete;
 
     static bool available();
+    // Puts back the PC's own default microphone if a previous run ended before it could.
+    static void restoreDefault();
     // type(u8=0x0b), seq(u16), then 16-bit mono samples at 48 kHz, all little-endian.
     void receive(const uint8_t* data, size_t len);
     void close();

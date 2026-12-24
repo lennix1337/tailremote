@@ -1,4 +1,5 @@
 #include "Microphone.h"
+#include "DefaultAudio.h"
 #include <windows.h>
 #include <audioclient.h>
 #include <avrt.h>
@@ -31,12 +32,12 @@ struct ComInit {
     ~ComInit() { if (SUCCEEDED(hr)) CoUninitialize(); }
 };
 
-ComPtr<IMMDevice> findCable() {
+ComPtr<IMMDevice> findCable(EDataFlow flow = eRender) {
     ComPtr<IMMDeviceEnumerator> endpoints;
     ComPtr<IMMDeviceCollection> devices;
     UINT count = 0;
     if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&endpoints))) ||
-        FAILED(endpoints->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &devices)) ||
+        FAILED(endpoints->EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE, &devices)) ||
         FAILED(devices->GetCount(&count)))
         return nullptr;
     for (UINT i = 0; i < count; ++i) {
@@ -52,7 +53,64 @@ ComPtr<IMMDevice> findCable() {
     }
     return nullptr;
 }
+
+// While a viewer's microphone plays, the cable is the PC's default microphone, so apps hear it without any setup.
+// The PC's own choice waits in the registry, where a crash cannot lose it.
+constexpr wchar_t kSavedDefaults[] = L"Software\\TailRemote\\MicrophoneDefaults";
+std::mutex defaultsMutex;
+int defaultsUsers = 0;
+
+std::wstring cableMicrophone() {
+    const auto device = findCable(eCapture);
+    LPWSTR id = nullptr;
+    if (!device || FAILED(device->GetId(&id))) return {};
+    std::wstring result = id;
+    CoTaskMemFree(id);
+    return result;
+}
+
+void restoreSavedDefaults() {
+    const auto cable = cableMicrophone();
+    for (int role = 0; role < ERole_enum_count; ++role) {
+        const auto name = std::to_wstring(role);
+        wchar_t saved[512]{};
+        DWORD size = sizeof(saved);
+        if (RegGetValueW(HKEY_CURRENT_USER, kSavedDefaults, name.c_str(), RRF_RT_REG_SZ, nullptr, saved, &size) != ERROR_SUCCESS)
+            continue;
+        // Another choice made in the meantime stays.
+        if (!cable.empty() && default_audio::get(eCapture, ERole(role)) == cable) default_audio::set(saved, ERole(role));
+        RegDeleteKeyValueW(HKEY_CURRENT_USER, kSavedDefaults, name.c_str());
+    }
+}
+
+class CableAsDefault {
+public:
+    CableAsDefault() {
+        std::lock_guard lock(defaultsMutex);
+        if (defaultsUsers++ > 0) return;
+        const auto cable = cableMicrophone();
+        for (int role = 0; !cable.empty() && role < ERole_enum_count; ++role) {
+            const auto own = default_audio::get(eCapture, ERole(role));
+            if (own.empty() || own == cable) continue;
+            if (RegSetKeyValueW(HKEY_CURRENT_USER, kSavedDefaults, std::to_wstring(role).c_str(), REG_SZ, own.c_str(),
+                                static_cast<DWORD>((own.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS)
+                default_audio::set(cable, ERole(role));
+        }
+    }
+    ~CableAsDefault() {
+        std::lock_guard lock(defaultsMutex);
+        if (--defaultsUsers == 0) restoreSavedDefaults();
+    }
+    CableAsDefault(const CableAsDefault&) = delete;
+    CableAsDefault& operator=(const CableAsDefault&) = delete;
+};
 } // namespace
+
+void Microphone::restoreDefault() {
+    ComInit com;
+    std::lock_guard lock(defaultsMutex);
+    if (defaultsUsers == 0) restoreSavedDefaults();
+}
 
 bool Microphone::available() {
     ComInit com;
@@ -117,6 +175,7 @@ void Microphone::play(std::stop_token stop) {
             const UINT32 target = std::min(capacity, kDeviceSamples);
             std::vector<int16_t> chunk(target);
             bool primed = false;
+            const CableAsDefault asDefault;
             failed = false;
             while (!stop.stop_requested()) {
                 {
