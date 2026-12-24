@@ -203,8 +203,8 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
     private let titleLabel: NSTextField
     private let detailLabel: NSTextField
     let retryButton: NSButton
-    /// WebKit stops presenting decoded frames once a receiver's jitterBufferTarget returns to null, which the page
-    /// does whenever latency settles. Without the property the page leaves the delay to WebKit.
+    /// WebKit can stop presenting decoded frames a few seconds after a receiver's jitterBufferTarget is set, which the
+    /// page does when latency rises. Without the property the page leaves the delay to WebKit.
     static let videoScript = "delete RTCRtpReceiver.prototype.jitterBufferTarget"
     private var downloads: [ObjectIdentifier: URL] = [:]
 
