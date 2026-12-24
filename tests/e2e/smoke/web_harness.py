@@ -564,7 +564,7 @@ def run_presentation_watchdog_check(cdp: CDPClient, session_id: str) -> None:
               video,
               isSessionActive: () => active,
               readDiag: async () => {
-                decoded += 15;
+                decoded += 45;
                 return { framesDecoded: decoded };
               },
               onResumeVideo: () => {

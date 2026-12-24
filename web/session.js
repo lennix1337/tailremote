@@ -597,7 +597,8 @@ export function initSession({
         transceiver.setCodecPreferences(sortVideoCodecs(localCodecs, preferred, autoHEVC, preferHdr));
       }
       if (prefs.audio) pc.addTransceiver('audio', { direction: 'recvonly' });
-      const offerMeta = await setViewerOffer(pc, streamGeometry, prefs.fps, effectiveCodec, preferHdr);
+      // The codec level is fixed for the session, but Data Saver can end within it; a 30 fps level would shrink the picture at 60.
+      const offerMeta = await setViewerOffer(pc, streamGeometry, Math.max(prefs.fps, 60), effectiveCodec, preferHdr);
       // The browser connects to the private UDP candidate in the host answer.
       if (generation !== version) return;
       const request = {
