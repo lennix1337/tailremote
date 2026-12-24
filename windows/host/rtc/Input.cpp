@@ -335,6 +335,16 @@ void Input::receiveBinary(const uint8_t* data, size_t len) {
             static_cast<double>(amount));
         break;
     }
+    case 0x09: { // relative: type(u8=9), button(u8, 0xff=none), down(u8), dx(i16le), dy(i16le)
+        if (len != 7) return;
+        const uint8_t button = data[1];
+        if (button != 0xffu && button >= kMouseButtonCount) return;
+        const auto dx = static_cast<int16_t>(readLE16(data + 3));
+        const auto dy = static_cast<int16_t>(readLE16(data + 5));
+        if (dx || dy) mouse(MOUSEEVENTF_MOVE, dx, dy);
+        if (button != 0xffu) mouseButton(button, data[2] != 0);
+        break;
+    }
     default:
         break;
     }

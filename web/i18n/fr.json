@@ -87,6 +87,8 @@
   "panel.off": "Non",
   "panel.on": "Oui",
   "panel.sendCad": "Envoyer Ctrl+Alt+Suppr",
+  "panel.gameMouse": "Souris de jeu",
+  "panel.gameMouseDesc": "Tourne la caméra librement dans les jeux. Échap libère la souris, un clic y revient.",
   "sas.requiresUnlock": "Activez le déverrouillage à distance dans l’app Windows TailRemote pour envoyer Ctrl+Alt+Suppr.",
   "panel.advanced": "Avancé et diagnostics",
   "panel.codec": "Codec",

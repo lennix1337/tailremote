@@ -87,6 +87,8 @@
   "panel.off": "Desligado",
   "panel.on": "Ligado",
   "panel.sendCad": "Enviar Ctrl+Alt+Del",
+  "panel.gameMouse": "Mouse para jogos",
+  "panel.gameMouseDesc": "Gira a câmera livremente nos jogos. Aperte Esc para soltar o mouse e clique para voltar.",
   "sas.requiresUnlock": "Ative o Desbloqueio Remoto no app TailRemote para Windows para enviar Ctrl+Alt+Del.",
   "panel.advanced": "Avançado e diagnóstico",
   "panel.codec": "Codec",

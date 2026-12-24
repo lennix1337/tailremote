@@ -5,6 +5,7 @@ import { installDisplaySwitcher } from './display-switcher.js';
 import { initLanguage, onLanguageChange, t } from './i18n.js';
 import { createZoom, createDesktopView } from './zoom.js';
 import { installInput } from './input.js';
+import { installGameMouse } from './input-game.js';
 import { installTransfer } from './transfer.js';
 import { installMobileUI } from './mobile-ui.js';
 import { installPanels } from './panels.js';
@@ -66,7 +67,7 @@ function startViewer() {
   const stage = $('stage');
   const toolbar = $('toolbar');
   const panel = $('panel');
-  let host, display, prefs, input, panels, transfer, displaySwitcher, session, overlay;
+  let host, display, prefs, input, gameMouse, panels, transfer, displaySwitcher, session, overlay;
   let hideTimer;
   let viewerHz = 60;
   let selectionGeneration = 0;
@@ -515,6 +516,7 @@ function startViewer() {
     },
     onDisplayChange: createDisplayConfigHandler,
     getInput: () => input,
+    getGameMouse: () => gameMouse,
     getTransfer: () => transfer,
     getOverlay: () => overlay,
   });
@@ -607,12 +609,14 @@ function startViewer() {
     onBeforePaste: transfer.syncClipboardBeforePaste,
     onRemoteClipboardAction: transfer.noteRemoteClipboardAction,
   });
+  gameMouse = installGameMouse({ stage, send: (data) => getCurrent()?.sendInput(data) ?? false });
   panels = installPanels({
     panel,
     toolbar,
     zoom,
     touchViewer,
     input,
+    gameMouse,
     getHost,
     setHost: (next) => {
       host = next;

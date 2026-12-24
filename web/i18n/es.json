@@ -87,6 +87,8 @@
   "panel.off": "No",
   "panel.on": "Sí",
   "panel.sendCad": "Enviar Ctrl+Alt+Supr",
+  "panel.gameMouse": "Ratón para juegos",
+  "panel.gameMouseDesc": "Gira la cámara libremente en los juegos. Pulsa Esc para liberar el ratón y haz clic para volver.",
   "sas.requiresUnlock": "Activa el desbloqueo remoto en la app de TailRemote para Windows para enviar Ctrl+Alt+Supr.",
   "panel.advanced": "Avanzado y diagnóstico",
   "panel.codec": "Códec",

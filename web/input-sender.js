@@ -6,6 +6,8 @@ const BIN_KEY_DOWN = 0x05;
 const BIN_KEY_UP = 0x06;
 const BIN_TEXT = 0x07;
 const BIN_MAGNIFY = 0x08;
+const BIN_RELATIVE = 0x09;
+const NO_BUTTON = 0xff;
 
 const BIN_CURSOR_EMBEDDED = 0x10;
 const BIN_CURSOR_SHAPE = 0x11;
@@ -133,6 +135,8 @@ export function clearPendingWheel() {
 export function inputSender(channel, mouseChannel) {
   let pendingMove = null;
   let pendingWheel = null;
+  let pendingRelX = 0;
+  let pendingRelY = 0;
   let pointerSeq = 0;
   let lastMoveTime = -Infinity;
   let lastDragMoveTime = -Infinity;
@@ -326,6 +330,23 @@ export function inputSender(channel, mouseChannel) {
       lastSentOnReliable = false;
     }
   }
+  // Relative: tag, button (0xff for none), down, dx (i16), dy (i16). Lost movement would not be corrected by a later
+  // message, so it travels on the reliable channel and adds up while that is busy.
+  function sendRelative(button, down) {
+    const clampI16 = (n) => Math.max(-32768, Math.min(32767, n));
+    const dx = clampI16(Math.trunc(pendingRelX));
+    const dy = clampI16(Math.trunc(pendingRelY));
+    if (button === NO_BUTTON && !dx && !dy) return;
+    pendingRelX -= dx;
+    pendingRelY -= dy;
+    const view = new DataView(new ArrayBuffer(7));
+    view.setUint8(0, BIN_RELATIVE);
+    view.setUint8(1, button);
+    view.setUint8(2, down ? 1 : 0);
+    view.setInt16(3, dx, true);
+    view.setInt16(5, dy, true);
+    channel.send(view.buffer);
+  }
   function sendKey(event) {
     const { written } = textEncoder.encodeInto(event.code, keyBytes.subarray(4, 259));
     if (written === 0) return;
@@ -407,6 +428,7 @@ export function inputSender(channel, mouseChannel) {
       lastRelSendStart = 0;
     }
     if (channel.readyState === 'open') {
+      sendRelative(NO_BUTTON, false);
       flushWheel();
       flushMove();
       flushDeferredSettle();
@@ -482,6 +504,8 @@ export function inputSender(channel, mouseChannel) {
   }
   function cancelPending() {
     clearMovePending();
+    pendingRelX = 0;
+    pendingRelY = 0;
     pendingWheel = null;
     if (wheelPaceTimer) {
       clearTimeout(wheelPaceTimer);
@@ -512,7 +536,14 @@ export function inputSender(channel, mouseChannel) {
       return true;
     }
     if (channel.readyState !== 'open') return false;
-    if (event.type === 'wheel') {
+    if (event.type === 'relative') {
+      clearMovePending();
+      cancelSettle();
+      pendingRelX += event.dx || 0;
+      pendingRelY += event.dy || 0;
+      if (event.button !== undefined) sendRelative(event.button, event.down);
+      else if ((channel.bufferedAmount || 0) === 0) sendRelative(NO_BUTTON, false);
+    } else if (event.type === 'wheel') {
       flushMoveReliable();
       if (
         pendingWheel &&

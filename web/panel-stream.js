@@ -58,6 +58,7 @@ export function renderStreamPanel({
   content,
   touchViewer,
   input,
+  gameMouse,
   getHost,
   getDisplay,
   getPrefs,
@@ -107,6 +108,11 @@ export function renderStreamPanel({
       refreshHud();
     },
   );
+  if (getHost()?.relativeMouse && !touchViewer) {
+    segmentedField(content, t('panel.gameMouse'), [['off', t('panel.off')], ['on', t('panel.on')]],
+      gameMouse.enabled ? 'on' : 'off', (v) => gameMouse.setEnabled(v === 'on'));
+    content.append(el('p', t('panel.gameMouseDesc'), 'sub'));
+  }
   if (getHost()?.platform === 'windows') {
     const cadBtn = el('button', t('panel.sendCad'), 'panelActionBtn');
     cadBtn.type = 'button';

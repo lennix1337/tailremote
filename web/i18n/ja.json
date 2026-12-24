@@ -87,6 +87,8 @@
   "panel.off": "オフ",
   "panel.on": "オン",
   "panel.sendCad": "Ctrl+Alt+Del を送信",
+  "panel.gameMouse": "ゲーム用マウス",
+  "panel.gameMouseDesc": "ゲームで視点を自由に動かせます。Esc でマウスを解放し、クリックで戻ります。",
   "sas.requiresUnlock": "Ctrl+Alt+Del を送信するには、Windows 版 TailRemote アプリでリモートロック解除を有効にしてください。",
   "panel.advanced": "詳細と診断",
   "panel.codec": "コーデック",

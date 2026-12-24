@@ -87,6 +87,8 @@
   "panel.off": "关",
   "panel.on": "开",
   "panel.sendCad": "发送 Ctrl+Alt+Del",
+  "panel.gameMouse": "游戏鼠标",
+  "panel.gameMouseDesc": "在游戏中自由转动视角。按 Esc 释放鼠标，点击即可返回。",
   "sas.requiresUnlock": "请在 Windows 端 TailRemote 中开启「远程解锁」后，再发送 Ctrl+Alt+Del。",
   "panel.advanced": "高级与诊断",
   "panel.codec": "编码器",

@@ -379,6 +379,12 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
         return nil
     }
 
+    // WebKit asks the app before it locks the pointer, and refuses the page when nobody answers.
+    @objc(_webViewDidRequestPointerLock:completionHandler:)
+    func webViewDidRequestPointerLock(_ webView: WKWebView, completionHandler: @escaping (Bool) -> Void) {
+        completionHandler(window.isKeyWindow)
+    }
+
     private func openExternally(_ target: URL) {
         guard ["https", "http", "mailto"].contains(target.scheme ?? "") else { return }
         NSWorkspace.shared.open(target)

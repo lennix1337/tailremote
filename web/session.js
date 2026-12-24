@@ -104,6 +104,7 @@ export function initSession({
   onFirstFrame,
   onDisplayChange,
   getInput,
+  getGameMouse,
   getTransfer,
   getOverlay,
   overlay,
@@ -234,6 +235,7 @@ export function initSession({
       pauseResumeAttempts = 0;
       getInput().releaseAll();
       getTransfer?.()?.resetSession?.();
+      getGameMouse?.()?.setCursorShape('default');
     }
     session.pc.close();
     if (deleteRemote && session.id) {
@@ -358,6 +360,7 @@ export function initSession({
             const nextCursor = valid ? msg.cursor : 'default';
             stage.style.cursor = valid ? msg.cursor : '';
             setTouchCursorShape(nextCursor);
+            getGameMouse?.()?.setCursorShape(nextCursor);
             return;
           }
           await getTransfer().handleRemoteMessage(msg);

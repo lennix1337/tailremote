@@ -770,6 +770,30 @@ void testMagnify() {
     CHECK(sink.events.size() == 1 && isCtrl(sink.events[0], true));
 }
 
+void testRelativeMouse() {
+    RecordedSink sink;
+    Input input(RECT{0, 0, 1920, 1080}, &RecordedSink::callback, &sink);
+    auto send = [&](uint8_t button, uint8_t down, int16_t dx, int16_t dy) {
+        const auto ux = static_cast<uint16_t>(dx), uy = static_cast<uint16_t>(dy);
+        const uint8_t frame[7] = {0x09u, button, down,
+            static_cast<uint8_t>(ux & 0xffu), static_cast<uint8_t>(ux >> 8),
+            static_cast<uint8_t>(uy & 0xffu), static_cast<uint8_t>(uy >> 8)};
+        input.receiveBinary(frame, sizeof(frame));
+    };
+    send(0xffu, 0, -300, 7);
+    CHECK(sink.events.size() == 1);
+    CHECK(sink.events[0].mi.dwFlags == MOUSEEVENTF_MOVE);
+    CHECK(sink.events[0].mi.dx == -300 && sink.events[0].mi.dy == 7);
+    sink.clear(); send(0, 1, 5, 0);
+    CHECK(sink.events.size() == 2 && sink.events[1].mi.dwFlags == MOUSEEVENTF_LEFTDOWN);
+    sink.clear(); send(2, 0, 0, 0);
+    CHECK(sink.events.empty());
+    send(9, 1, 5, 5);
+    CHECK(sink.events.empty());
+    input.release();
+    CHECK(sink.events.size() == 1 && sink.events[0].mi.dwFlags == MOUSEEVENTF_LEFTUP);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -780,6 +804,7 @@ int main(int argc, char** argv) {
     testFractionalWheelAndClose();
     testBinaryText();
     testMagnify();
+    testRelativeMouse();
     if (argc > 1 && std::strcmp(argv[1], "--live") == 0) {
         testLiveSendInput();
         std::printf("PASS test_input + --live (%d checks)\n", g_checks);

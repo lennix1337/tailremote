@@ -304,6 +304,7 @@ void registerCommonRoutes(http::Server& srv, bool isDirect, HostState& state) {
                .set("networkError", netError)
                .set("launchAtLogin", loginLaunch)
                .set("remoteUnlock", hasService)
+               .set("relativeMouse", true)
                .set("displayModes", physicalModes)
                .set("virtualDisplays", physicalModes)
                .set("virtualDisplayDriverInstalled", vddState != vdd::DriverState::NotInstalled)

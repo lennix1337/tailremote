@@ -1,4 +1,4 @@
-export const I18N_VERSION = '7b5fcc04e517';
+export const I18N_VERSION = '297d9f80933d';
 
 export const SUPPORTED_LOCALES = [
   'en',
@@ -106,6 +106,8 @@ const EN_DICT = {
   "panel.off": "Off",
   "panel.on": "On",
   "panel.sendCad": "Send Ctrl+Alt+Del",
+  "panel.gameMouse": "Game mouse",
+  "panel.gameMouseDesc": "Turns the camera freely in games. Press Esc to free the mouse, click to return.",
   "sas.requiresUnlock": "Enable Remote Unlock in the Windows TailRemote app to send Ctrl+Alt+Del.",
   "panel.advanced": "Advanced & diagnostics",
   "panel.codec": "Codec",
