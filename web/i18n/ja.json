@@ -31,6 +31,8 @@
   "conn.cancel": "キャンセル",
   "conn.reconnect": "再接続",
   "conn.failed": "リモートデスクトップに接続できませんでした。",
+  "control.peer": "{name} を操作中",
+  "control.mac": "この Mac を操作中",
   "ai.copy": "AI 診断用にコピー",
   "ai.copied": "コピー済み · AI に貼り付け",
   "conn.enableDataSaver": "省データを有効にする",

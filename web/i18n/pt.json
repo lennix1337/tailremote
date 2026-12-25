@@ -31,6 +31,8 @@
   "conn.cancel": "Cancelar",
   "conn.reconnect": "Reconectar",
   "conn.failed": "Não foi possível conectar à área de trabalho remota.",
+  "control.peer": "Controlando {name}",
+  "control.mac": "Controlando este Mac",
   "ai.copy": "Copiar para IA",
   "ai.copied": "Copiado · Cole na IA",
   "conn.enableDataSaver": "Ativar Economia de dados",

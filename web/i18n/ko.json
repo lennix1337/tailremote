@@ -31,6 +31,8 @@
   "conn.cancel": "취소",
   "conn.reconnect": "다시 연결",
   "conn.failed": "원격 데스크톱에 연결할 수 없습니다.",
+  "control.peer": "{name} 제어 중",
+  "control.mac": "이 Mac 제어 중",
   "ai.copy": "AI용으로 복사",
   "ai.copied": "복사됨 · AI에 붙여넣기",
   "conn.enableDataSaver": "데이터 절약 켜기",

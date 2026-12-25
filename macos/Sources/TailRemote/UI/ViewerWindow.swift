@@ -57,7 +57,9 @@ struct ViewerText {
     private static let english = [
         "conn.connectingTo": "Connecting to {name}…",
         "conn.failed": "Couldn’t connect to the remote desktop.",
-        "conn.reconnect": "Reconnect"
+        "conn.reconnect": "Reconnect",
+        "control.peer": "Controlling {name}",
+        "control.mac": "Controlling this Mac"
     ]
     private let translated: [String: String]
 
@@ -294,6 +296,95 @@ final class ViewerCmdTabTap {
     }
 }
 
+/// Reports when the page's connection screen comes and goes; the page sends no keys while it is up.
+@MainActor
+final class ViewerConnection: NSObject, WKScriptMessageHandler {
+    static let handlerName = "connection"
+    static let script = """
+    (() => {
+      const screen = document.getElementById('connection');
+      if (!screen) return;
+      const report = () => webkit.messageHandlers.connection.postMessage(screen.hidden);
+      new MutationObserver(report).observe(screen, { attributeFilter: ['hidden'] });
+      report();
+    })()
+    """
+    private let onChange: (Bool) -> Void
+
+    init(onChange: @escaping (Bool) -> Void) { self.onChange = onChange }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let connected = message.body as? Bool else { return }
+        onChange(connected)
+    }
+}
+
+/// Shows which computer has the keyboard: a border while it is the remote one, and a short notice on each change.
+@MainActor
+final class ViewerControlIndicator: NSView {
+    private let border = NSView()
+    private let notice = NSView()
+    private let label = HubTheme.makeLabel(size: 15, weight: .semibold, color: .white)
+    private var hideNotice: Task<Void, Never>?
+    private(set) var message = ""
+    var showsBorder: Bool { !border.isHidden }
+
+    init() {
+        super.init(frame: .zero)
+        border.wantsLayer = true
+        border.layer?.borderWidth = 3
+        border.layer?.borderColor = NSColor.systemBlue.cgColor
+        border.isHidden = true
+        notice.wantsLayer = true
+        notice.layer?.backgroundColor = NSColor(white: 0.1, alpha: 0.92).cgColor
+        notice.layer?.cornerRadius = 18
+        notice.alphaValue = 0
+        notice.addSubview(label)
+        for view in [border, notice] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            border.leadingAnchor.constraint(equalTo: leadingAnchor),
+            border.trailingAnchor.constraint(equalTo: trailingAnchor),
+            border.topAnchor.constraint(equalTo: topAnchor),
+            border.bottomAnchor.constraint(equalTo: bottomAnchor),
+            notice.centerXAnchor.constraint(equalTo: centerXAnchor),
+            notice.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -72),
+            notice.heightAnchor.constraint(equalToConstant: 36),
+            notice.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -40),
+            label.leadingAnchor.constraint(equalTo: notice.leadingAnchor, constant: 18),
+            label.trailingAnchor.constraint(equalTo: notice.trailingAnchor, constant: -18),
+            label.centerYAnchor.constraint(equalTo: notice.centerYAnchor)
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    /// Every click belongs to the page underneath.
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func update(connected: Bool, focused: Bool, peerName: String, text: ViewerText) {
+        border.isHidden = !(connected && focused)
+        let message = connected ? text(focused ? "control.peer" : "control.mac", name: peerName) : ""
+        guard message != self.message else { return }
+        self.message = message
+        hideNotice?.cancel()
+        guard connected else {
+            notice.alphaValue = 0
+            return
+        }
+        label.stringValue = message
+        notice.alphaValue = 1
+        hideNotice = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled, let notice = self?.notice else { return }
+            notice.animator().alphaValue = 0
+        }
+    }
+}
+
 @MainActor
 final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     let window: ViewerNSWindow
@@ -321,6 +412,8 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
     private var powerObserver: NSObjectProtocol?
     private let sendsAltTab: Bool
     private var cmdTabTap: ViewerCmdTabTap?
+    private let controlIndicator = ViewerControlIndicator()
+    private var connected = false
 
     init(url: URL, peerName: String, sendsAltTab: Bool = false, onClose: @escaping () -> Void) {
         self.sendsAltTab = sendsAltTab
@@ -357,6 +450,13 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
         detailLabel = HubTheme.makeLabel(size: 13, color: .secondaryLabelColor, singleLine: false)
         retryButton = NSButton(title: text("conn.reconnect"), target: nil, action: nil)
         super.init()
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: ViewerConnection.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+        )
+        configuration.userContentController.add(
+            ViewerConnection { [weak self] in self?.connectionChanged($0) },
+            name: ViewerConnection.handlerName
+        )
         configureWindow()
         load()
     }
@@ -406,7 +506,7 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
         status.setCustomSpacing(20, after: detailLabel)
 
         let content = NSView()
-        for view in [webView, status] {
+        for view in [webView, status, controlIndicator] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
         }
@@ -415,6 +515,10 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
             webView.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             webView.topAnchor.constraint(equalTo: content.topAnchor),
             webView.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            controlIndicator.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            controlIndicator.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            controlIndicator.topAnchor.constraint(equalTo: content.topAnchor),
+            controlIndicator.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             status.centerXAnchor.constraint(equalTo: content.centerXAnchor),
             status.centerYAnchor.constraint(equalTo: content.centerYAnchor),
             detailLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 420)
@@ -428,6 +532,7 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
     }
 
     private func showStatus(error: Error?) {
+        connectionChanged(false)
         webView.isHidden = true
         status.isHidden = false
         let failed = error != nil
@@ -590,10 +695,25 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
 
     // MARK: Window
 
-    func windowDidBecomeKey(_ notification: Notification) { updateCmdTabTap() }
-    func windowDidResignKey(_ notification: Notification) { updateCmdTabTap() }
+    func windowDidBecomeKey(_ notification: Notification) { focusChanged() }
+    func windowDidResignKey(_ notification: Notification) { focusChanged() }
     func windowDidEnterFullScreen(_ notification: Notification) { updateCmdTabTap() }
     func windowDidExitFullScreen(_ notification: Notification) { updateCmdTabTap() }
+
+    private func focusChanged() {
+        updateCmdTabTap()
+        updateControlIndicator()
+    }
+
+    private func connectionChanged(_ connected: Bool) {
+        self.connected = connected
+        updateControlIndicator()
+    }
+
+    private func updateControlIndicator() {
+        controlIndicator.update(connected: connected, focused: window.isKeyWindow, peerName: peerName, text: text)
+        window.subtitle = controlIndicator.message
+    }
 
     /// In a window, Cmd+Tab keeps switching Mac apps.
     private func updateCmdTabTap() {

@@ -51,6 +51,8 @@ const EN_DICT = {
   "conn.cancel": "Cancel",
   "conn.reconnect": "Reconnect",
   "conn.failed": "Couldn’t connect to the remote desktop.",
+  "control.peer": "Controlling {name}",
+  "control.mac": "Controlling this Mac",
   "ai.copy": "Copy for AI",
   "ai.copied": "Copied · Paste to AI",
   "conn.enableDataSaver": "Enable Data Saver",

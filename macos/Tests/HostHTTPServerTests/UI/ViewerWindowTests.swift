@@ -198,7 +198,7 @@ final class ViewerWindowTests: XCTestCase {
         XCTAssertEqual(ViewerText(webRoot: webRoot, code: "pt")("conn.connectingTo", name: "PC"), "Conectando a PC…")
         XCTAssertEqual(ViewerText(webRoot: webRoot, code: "en")("conn.connectingTo", name: "PC"), "Connecting to PC…")
         for code in ["pt", "es", "fr", "de", "ja", "ko", "zh-Hans", "zh-Hant"] {
-            for key in ["conn.connectingTo", "conn.failed", "conn.reconnect"] {
+            for key in ["conn.connectingTo", "conn.failed", "conn.reconnect", "control.peer", "control.mac"] {
                 XCTAssertNotEqual(ViewerText(webRoot: webRoot, code: code)(key), ViewerText(webRoot: nil)(key), "\(code) \(key)")
             }
         }
@@ -308,6 +308,45 @@ final class ViewerWindowTests: XCTestCase {
         XCTAssertFalse(try starts(48, .control))
         XCTAssertFalse(try starts(48, [.command, .option]))
         XCTAssertFalse(try starts(49, .command))
+    }
+
+    func testTheIndicatorSaysWhichComputerHasTheKeyboard() {
+        let indicator = ViewerControlIndicator()
+        let text = ViewerText(webRoot: nil)
+        func update(connected: Bool, focused: Bool) {
+            indicator.update(connected: connected, focused: focused, peerName: "PC", text: text)
+        }
+        update(connected: false, focused: true)
+        XCTAssertFalse(indicator.showsBorder)
+        XCTAssertEqual(indicator.message, "")
+        update(connected: true, focused: true)
+        XCTAssertTrue(indicator.showsBorder)
+        XCTAssertEqual(indicator.message, "Controlling PC")
+        update(connected: true, focused: false)
+        XCTAssertFalse(indicator.showsBorder)
+        XCTAssertEqual(indicator.message, "Controlling this Mac")
+        indicator.frame = NSRect(x: 0, y: 0, width: 200, height: 100)
+        XCTAssertNil(indicator.hitTest(NSPoint(x: 100, y: 50)))
+    }
+
+    func testThePageReportsItsConnectionScreen() async throws {
+        var reports: [Bool] = []
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: ViewerConnection.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+        )
+        configuration.userContentController.add(ViewerConnection { reports.append($0) }, name: ViewerConnection.handlerName)
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        let waiter = LoadWaiter()
+        webView.navigationDelegate = waiter
+        webView.loadHTMLString("<div id=connection></div>", baseURL: URL(string: "https://peer.test:7443/"))
+        await fulfillment(of: [waiter.finished], timeout: 20)
+        for (hidden, count) in [("true", 2), ("false", 3)] {
+            _ = try await run("document.getElementById('connection').hidden = \(hidden)", in: webView)
+            for _ in 0..<100 where reports.count < count { try await Task.sleep(nanoseconds: 20_000_000) }
+        }
+        XCTAssertEqual(reports, [false, true, false])
     }
 
     func testTheRefreshRateSwitchStillExistsInWebKit() {

@@ -31,6 +31,8 @@
   "conn.cancel": "取消",
   "conn.reconnect": "重新连接",
   "conn.failed": "无法连接到远程桌面。",
+  "control.peer": "正在控制 {name}",
+  "control.mac": "正在控制此 Mac",
   "ai.copy": "复制给 AI 排错",
   "ai.copied": "已复制 · 粘贴给 AI",
   "conn.enableDataSaver": "开启省流模式",

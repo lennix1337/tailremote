@@ -31,6 +31,8 @@
   "conn.cancel": "Annuler",
   "conn.reconnect": "Se reconnecter",
   "conn.failed": "Impossible de se connecter au bureau à distance.",
+  "control.peer": "Contrôle de {name}",
+  "control.mac": "Contrôle de ce Mac",
   "ai.copy": "Copier pour l’IA",
   "ai.copied": "Copié · Coller dans l’IA",
   "conn.enableDataSaver": "Activer le mode Éco. données",
