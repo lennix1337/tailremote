@@ -31,8 +31,6 @@
   "conn.cancel": "Abbrechen",
   "conn.reconnect": "Erneut verbinden",
   "conn.failed": "Verbindung zum Remote-Desktop fehlgeschlagen.",
-  "control.peer": "Steuerung: {name}",
-  "control.mac": "Steuerung: dieser Mac",
   "ai.copy": "Für KI kopieren",
   "ai.copied": "Kopiert · In KI einfügen",
   "conn.enableDataSaver": "Datensparmodus aktivieren",

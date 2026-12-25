@@ -51,30 +51,6 @@ final class ViewerWindows {
     }
 }
 
-/// Connection messages reuse the web viewer's bundled translations; its English ones live in JavaScript, hence the copies here.
-@MainActor
-struct ViewerText {
-    private static let english = [
-        "conn.connectingTo": "Connecting to {name}…",
-        "conn.failed": "Couldn’t connect to the remote desktop.",
-        "conn.reconnect": "Reconnect",
-        "control.peer": "Controlling {name}",
-        "control.mac": "Controlling this Mac"
-    ]
-    private let translated: [String: String]
-
-    init(webRoot: URL? = Bundle.main.resourceURL?.appendingPathComponent("Web"), code: String? = nil) {
-        let code = code ?? AppLanguage.shared.resolvedCode
-        // English has no pack, and a missing one falls back to English.
-        let pack = webRoot.flatMap { try? Data(contentsOf: $0.appendingPathComponent("i18n/\(code).json")) }
-        translated = pack.flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
-    }
-
-    func callAsFunction(_ key: String, name: String = "") -> String {
-        (translated[key] ?? Self.english[key] ?? key).replacingOccurrences(of: "{name}", with: name)
-    }
-}
-
 /// Exposes the Mac pasteboard as `navigator.clipboard` so clipboard sync works without WebKit's per-read "Paste" prompt.
 @MainActor
 final class ViewerClipboard: NSObject, WKScriptMessageHandlerWithReply {
@@ -365,9 +341,9 @@ final class ViewerControlIndicator: NSView {
     /// Every click belongs to the page underneath.
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    func update(connected: Bool, focused: Bool, peerName: String, text: ViewerText) {
+    func update(connected: Bool, focused: Bool, peerName: String) {
         border.isHidden = !(connected && focused)
-        let message = connected ? text(focused ? "control.peer" : "control.mac", name: peerName) : ""
+        let message = connected ? AppLanguage.t(focused ? "control.peer" : "control.mac", ["name": peerName]) : ""
         guard message != self.message else { return }
         self.message = message
         hideNotice?.cancel()
@@ -391,7 +367,6 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
     let webView: WKWebView
     private let url: URL
     private let peerName: String
-    private let text: ViewerText
     private let onClose: () -> Void
     private let status = NSStackView()
     private let spinner = NSProgressIndicator()
@@ -419,7 +394,6 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
         self.sendsAltTab = sendsAltTab
         self.url = url
         self.peerName = peerName
-        text = ViewerText()
         self.onClose = onClose
         let window = ViewerNSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1280, height: 800),
@@ -448,7 +422,7 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
         webView = WKWebView(frame: .zero, configuration: configuration)
         titleLabel = HubTheme.makeLabel(size: 17, weight: .semibold)
         detailLabel = HubTheme.makeLabel(size: 13, color: .secondaryLabelColor, singleLine: false)
-        retryButton = NSButton(title: text("conn.reconnect"), target: nil, action: nil)
+        retryButton = NSButton(title: AppLanguage.t("conn.reconnect"), target: nil, action: nil)
         super.init()
         configuration.userContentController.addUserScript(
             WKUserScript(source: ViewerConnection.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
@@ -536,7 +510,8 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
         webView.isHidden = true
         status.isHidden = false
         let failed = error != nil
-        titleLabel.stringValue = failed ? text("conn.failed") : text("conn.connectingTo", name: peerName)
+        titleLabel.stringValue = failed
+            ? AppLanguage.t("conn.failed") : AppLanguage.t("conn.connectingTo", ["name": peerName])
         detailLabel.stringValue = error?.localizedDescription ?? ""
         for view in [icon, detailLabel, retryButton] { view.isHidden = !failed }
         spinner.isHidden = failed
@@ -711,7 +686,7 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
     }
 
     private func updateControlIndicator() {
-        controlIndicator.update(connected: connected, focused: window.isKeyWindow, peerName: peerName, text: text)
+        controlIndicator.update(connected: connected, focused: window.isKeyWindow, peerName: peerName)
         window.subtitle = controlIndicator.message
     }
 

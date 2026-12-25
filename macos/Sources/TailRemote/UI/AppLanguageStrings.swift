@@ -42,6 +42,11 @@ extension AppLanguage {
     ]
 
     private static let rawKeys = """
+    conn.connectingTo
+    conn.failed
+    conn.reconnect
+    control.peer
+    control.mac
     menu.local
     menu.connected
     menu.looking
@@ -116,6 +121,11 @@ extension AppLanguage {
 
     private static let rawTables: [(String, String)] = [
         ("en", """
+        Connecting to {name}…
+        Couldn’t connect to the remote desktop.
+        Reconnect
+        Controlling {name}
+        Controlling this Mac
         TailRemote · Local
         TailRemote · {count} connected
         Looking for desktops…
@@ -188,6 +198,11 @@ extension AppLanguage {
         {n}d ago
         """),
         ("zh-Hans", """
+        正在连接到 {name}…
+        无法连接到远程桌面。
+        重新连接
+        正在控制 {name}
+        正在控制此 Mac
         TailRemote · 仅本地
         TailRemote · {count} 个连接
         正在查找设备…
@@ -260,6 +275,11 @@ extension AppLanguage {
         {n} 天前
         """),
         ("zh-Hant", """
+        正在連線至 {name}…
+        無法連線到遠端桌面。
+        重新連線
+        正在控制 {name}
+        正在控制此 Mac
         TailRemote · 僅本機
         TailRemote · {count} 個已連線
         正在搜尋裝置…
@@ -332,6 +352,11 @@ extension AppLanguage {
         {n} 天前
         """),
         ("ja", """
+        {name} に接続中…
+        リモートデスクトップに接続できませんでした。
+        再接続
+        {name} を操作中
+        この Mac を操作中
         TailRemote · ローカル
         TailRemote · {count} 件接続中
         デバイスを検索中…
@@ -404,6 +429,11 @@ extension AppLanguage {
         {n}日前
         """),
         ("ko", """
+        {name}에 연결 중…
+        원격 데스크톱에 연결할 수 없습니다.
+        다시 연결
+        {name} 제어 중
+        이 Mac 제어 중
         TailRemote · 로컬
         TailRemote · {count}개 연결됨
         기기 검색 중…
@@ -476,6 +506,11 @@ extension AppLanguage {
         {n}일 전
         """),
         ("de", """
+        Verbindung zu {name}…
+        Verbindung zum Remote-Desktop fehlgeschlagen.
+        Erneut verbinden
+        Steuerung: {name}
+        Steuerung: dieser Mac
         TailRemote · Lokal
         TailRemote · {count} verbunden
         Suche nach Desktops…
@@ -548,6 +583,11 @@ extension AppLanguage {
         vor {n} T.
         """),
         ("fr", """
+        Connexion à {name}…
+        Impossible de se connecter au bureau à distance.
+        Se reconnecter
+        Contrôle de {name}
+        Contrôle de ce Mac
         TailRemote · Local
         TailRemote · {count} connecté(s)
         Recherche d’appareils…
@@ -620,6 +660,11 @@ extension AppLanguage {
         il y a {n} j
         """),
         ("es", """
+        Conectando a {name}…
+        No se pudo conectar al escritorio remoto.
+        Reconectar
+        Controlando {name}
+        Controlando este Mac
         TailRemote · Local
         TailRemote · {count} conectado(s)
         Buscando equipos…
@@ -692,6 +737,11 @@ extension AppLanguage {
         hace {n} d
         """),
         ("pt", """
+        Conectando a {name}…
+        Não foi possível conectar à área de trabalho remota.
+        Reconectar
+        Controlando {name}
+        Controlando este Mac
         TailRemote · Local
         TailRemote · {count} conectado(s)
         Procurando computadores…

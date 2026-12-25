@@ -192,14 +192,17 @@ final class ViewerWindowTests: XCTestCase {
         XCTAssertTrue(closed)
     }
 
-    func testConnectionTextUsesTheWebTranslations() {
-        let webRoot = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().appendingPathComponent("../../../../web").standardizedFileURL
-        XCTAssertEqual(ViewerText(webRoot: webRoot, code: "pt")("conn.connectingTo", name: "PC"), "Conectando a PC…")
-        XCTAssertEqual(ViewerText(webRoot: webRoot, code: "en")("conn.connectingTo", name: "PC"), "Connecting to PC…")
+    func testViewerTextIsTranslated() {
+        let language = AppLanguage.shared
+        let saved = language.overrideCode
+        defer { language.overrideCode = saved }
+        language.overrideCode = "pt"
+        XCTAssertEqual(AppLanguage.t("conn.connectingTo", ["name": "PC"]), "Conectando a PC…")
+        XCTAssertEqual(AppLanguage.t("control.mac"), "Controlando este Mac")
         for code in ["pt", "es", "fr", "de", "ja", "ko", "zh-Hans", "zh-Hant"] {
             for key in ["conn.connectingTo", "conn.failed", "conn.reconnect", "control.peer", "control.mac"] {
-                XCTAssertNotEqual(ViewerText(webRoot: webRoot, code: code)(key), ViewerText(webRoot: nil)(key), "\(code) \(key)")
+                XCTAssertNotNil(AppLanguage.strings[code]?[key], "\(code) \(key)")
+                XCTAssertNotEqual(AppLanguage.strings[code]?[key], AppLanguage.strings["en"]?[key], "\(code) \(key)")
             }
         }
     }
@@ -312,9 +315,11 @@ final class ViewerWindowTests: XCTestCase {
 
     func testTheIndicatorSaysWhichComputerHasTheKeyboard() {
         let indicator = ViewerControlIndicator()
-        let text = ViewerText(webRoot: nil)
+        let saved = AppLanguage.shared.overrideCode
+        defer { AppLanguage.shared.overrideCode = saved }
+        AppLanguage.shared.overrideCode = "en"
         func update(connected: Bool, focused: Bool) {
-            indicator.update(connected: connected, focused: focused, peerName: "PC", text: text)
+            indicator.update(connected: connected, focused: focused, peerName: "PC")
         }
         update(connected: false, focused: true)
         XCTAssertFalse(indicator.showsBorder)

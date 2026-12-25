@@ -31,8 +31,6 @@
   "conn.cancel": "Cancelar",
   "conn.reconnect": "Reconectar",
   "conn.failed": "No se pudo conectar al escritorio remoto.",
-  "control.peer": "Controlando {name}",
-  "control.mac": "Controlando este Mac",
   "ai.copy": "Copiar para IA",
   "ai.copied": "Copiado · Pegar en IA",
   "conn.enableDataSaver": "Activar Ahorro de datos",
