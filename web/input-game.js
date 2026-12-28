@@ -2,10 +2,10 @@
 // locked and only its movement is sent. When the cursor returns, as in a menu, normal positioning does too.
 const STORAGE_KEY = 'tailremote.gameMouse';
 
-export function installGameMouse({ stage, send, storage = localStorage }) {
+export function installGameMouse({ stage, send, storage }) {
   let enabled = false;
   try {
-    enabled = storage.getItem(STORAGE_KEY) === '1';
+    enabled = (storage ?? localStorage).getItem(STORAGE_KEY) === '1';
   } catch {}
   let cursorHidden = false;
   const held = new Set();
@@ -65,7 +65,7 @@ export function installGameMouse({ stage, send, storage = localStorage }) {
     setEnabled(value) {
       enabled = Boolean(value);
       try {
-        storage.setItem(STORAGE_KEY, enabled ? '1' : '0');
+        (storage ?? localStorage).setItem(STORAGE_KEY, enabled ? '1' : '0');
       } catch {}
       if (enabled) lock();
       else unlock();
