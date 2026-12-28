@@ -2,6 +2,7 @@
 #include "media/CapturePolicy.h"
 #include "Gamepad.h"
 #include "Input.h"
+#include "focus/TextFocusProbe.h"
 #include "Loopback.h"
 #include "Microphone.h"
 #include "RtcMedia.h"
@@ -54,12 +55,13 @@ public:
     bool valid() const { return transport_ != nullptr; }
 
     bool updateStream(std::optional<int> fps, std::optional<int> maxBitrate,
-                      std::optional<bool> showCursor = std::nullopt, std::string* err = nullptr);
+                      std::optional<bool> showCursor = std::nullopt, std::string* err = nullptr,
+                      std::optional<PixelSize> maxSize = std::nullopt);
     bool switchDisplay(Display display, std::optional<int> fps, std::optional<int> maxBitrate,
                        std::optional<bool> showCursor = std::nullopt,
                        std::optional<std::string> expectedDisplayId = std::nullopt);
     std::string currentDisplayId() const;
-    bool answer(const std::string& offer, const std::string& ip, bool audio,
+    bool answer(const std::string& offer, const std::vector<std::string>& hostIps, bool audio,
                 std::string& sdpOut, std::string& errOut,
                 const std::string& codec = "", const std::string& preferredCodec = "",
                 bool direct = false, int hevcLevel = 0, int maxWidth = 0, int maxHeight = 0,
@@ -91,6 +93,7 @@ private:
     Input input_;
     Gamepad gamepad_;
     Microphone microphone_;
+    std::unique_ptr<TextFocusProbe> textFocus_;
     tailrtc_t* transport_ = nullptr;
     tailrtc_video_codec_t negotiatedCodec_ = TAILRTC_CODEC_H264;
     CaptureFitPolicy fitPolicy_{};

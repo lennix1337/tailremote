@@ -137,6 +137,7 @@ Encoder::AsyncState::~AsyncState() {
     if (events && mft) releaseLater(std::move(mft));
     events.Reset();
     mft.Reset();
+    configuredOutType.Reset();
     dxgiManager.Reset();
 }
 
@@ -232,12 +233,14 @@ bool Encoder::open(ID3D11Device* device, const std::string& backend, int w, int 
     st_->activeInvokes = 0;
     st_->inputCredits = 0;
     st_->pendingOutputs = 0;
+    st_->consecutiveStreamChanges = 0;
     st_->drainComplete = false;
     st_->hasAsyncError = false;
     st_->timedOut = false;
     st_->mftShutDown = false;
     st_->asyncErrorMsg.clear();
     st_->shutdown.Reset();
+    st_->configuredOutType.Reset();
     st_->dxgiManager.Reset();
     for (auto& e : st_->ptsRing) e.valid = false;
     st_->ptsWrite = 0;
@@ -440,6 +443,7 @@ bool Encoder::open(ID3D11Device* device, const std::string& backend, int w, int 
         hr = applyOutputType();
     }
     if (FAILED(hr)) return requireHr(hr, ("SetOutputType [" + friendlyName_ + "]").c_str(), err);
+    st_->configuredOutType = outType;
 
     ComPtr<IMFMediaType> inType;
     if (!requireHr(MFCreateMediaType(&inType), "Create input media type", err) ||

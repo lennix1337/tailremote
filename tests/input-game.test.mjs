@@ -21,9 +21,9 @@ test('relative movement adds up while the channel is busy and is sent whole', ()
   channel.onbufferedamountlow();
   send({ type: 'relative', button: 0, down: true });
   assert.deepEqual(frames, [
-    { tag: 9, button: 255, down: 0, dx: -3, dy: 4 },
-    { tag: 9, button: 255, down: 0, dx: 15, dy: -2 },
-    { tag: 9, button: 0, down: 1, dx: 0, dy: 0 },
+    { tag: 12, button: 255, down: 0, dx: -3, dy: 4 },
+    { tag: 12, button: 255, down: 0, dx: 15, dy: -2 },
+    { tag: 12, button: 0, down: 1, dx: 0, dy: 0 },
   ]);
 });
 

@@ -6,7 +6,7 @@ const BIN_KEY_DOWN = 0x05;
 const BIN_KEY_UP = 0x06;
 const BIN_TEXT = 0x07;
 const BIN_MAGNIFY = 0x08;
-const BIN_RELATIVE = 0x09;
+const BIN_RELATIVE = 0x0c;
 const BIN_GAMEPAD = 0x0a;
 const NO_BUTTON = 0xff;
 
@@ -628,6 +628,10 @@ export function inputSender(channel, mouseChannel) {
         new Uint8Array(buf, 3).set(encoded);
         channel.send(buf);
       }
+    } else if (event.type === 'sas') {
+      flushMoveReliable();
+      flushWheel(true);
+      channel.send('sas');
     }
     return true;
   };
