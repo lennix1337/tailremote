@@ -312,6 +312,12 @@ void Input::receiveBinary(const uint8_t* data, size_t len) {
         const uint8_t codeLen = data[3];
         if (codeLen == 0 || len != static_cast<size_t>(4u + codeLen)) return;
         std::string_view code(reinterpret_cast<const char*>(data + 4), codeLen);
+        // Caps Lock may have changed while the viewer was not looking; letters carry its real state.
+        if (tag == 0x05 && (data[1] & 0x20u) && code.starts_with("Key")
+            && ((GetKeyState(VK_CAPITAL) & 1) != 0) != ((data[1] & 0x10u) != 0)) {
+            handleKey("CapsLock", true);
+            handleKey("CapsLock", false);
+        }
         handleKey(code, tag == 0x05);
         break;
     }

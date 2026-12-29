@@ -229,7 +229,7 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
   function emitKey(action, code, flags = 0, repeat = false) {
     if (!code || code === 'Unidentified') return false;
     const bit = modifierBits[code] || 0;
-    const caps = flags & 16;
+    const caps = flags & 48; // Caps Lock on (16), and whether that is known to be current (32).
     if (action === 'up') {
       if (!wireHeld.has(code)) return false;
       wireHeld.delete(code);
@@ -491,7 +491,15 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
     });
     if (!code) return;
     const rawMods = rawEventModifiers(event);
-    const mods = mapMods(rawMods);
+    let mods = mapMods(rawMods);
+    if (isMacClient && event.getModifierState) mods |= 32;
+    // A Mac reports Caps Lock on as keydown only and off as keyup only, so each one is a full press.
+    if (isMacClient && code === 'CapsLock') {
+      event.preventDefault();
+      key('down', code, mods, false);
+      key('up', code, mods, false);
+      return;
+    }
     // Cmd+Q quits the Mac app. As Ctrl+Q it would close the program on the host.
     if (down && code === 'KeyQ' && event.metaKey && cmdAsCtrl()) return;
     if (down && getHost?.()?.platform === 'windows' &&

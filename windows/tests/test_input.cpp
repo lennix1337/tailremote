@@ -92,6 +92,32 @@ void assertScanKey(Input& input, RecordedSink& sink, std::string_view code, WORD
     CHECK(sink.events[1].ki.dwFlags == (baseFlags | KEYEVENTF_KEYUP));
 }
 
+void testCapsLockSync() {
+    RecordedSink sink;
+    Input input(RECT{0, 0, 1920, 1080}, &RecordedSink::callback, &sink);
+    // The sink swallows the injected events, so the real Caps Lock state stays put.
+    const uint8_t hostCaps = (GetKeyState(VK_CAPITAL) & 1) ? 16u : 0u;
+    auto tapA = [&](uint8_t mods) {
+        sink.clear();
+        for (bool down : {true, false}) {
+            auto buf = makeBinaryKey(down, "KeyA", mods);
+            input.receiveBinary(buf.data(), buf.size());
+        }
+    };
+
+    tapA(static_cast<uint8_t>(32u | hostCaps));
+    CHECK(sink.events.size() == 2);
+    tapA(static_cast<uint8_t>(hostCaps ^ 16u)); // no valid bit: viewer state unknown
+    CHECK(sink.events.size() == 2);
+    tapA(static_cast<uint8_t>(32u | (hostCaps ^ 16u)));
+    CHECK(sink.events.size() == 4);
+    CHECK(sink.events[0].ki.wScan == 0x3A);
+    CHECK(sink.events[0].ki.dwFlags == KEYEVENTF_SCANCODE);
+    CHECK(sink.events[1].ki.wScan == 0x3A);
+    CHECK(sink.events[1].ki.dwFlags == (KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP));
+    CHECK(sink.events[2].ki.wScan == 0x1E);
+}
+
 void testScanCodeMapping() {
     RecordedSink sink;
     Input input(RECT{0, 0, 1920, 1080}, &RecordedSink::callback, &sink);
@@ -796,6 +822,7 @@ void testRelativeMouse() {
 
 int main(int argc, char** argv) {
     testScanCodeMapping();
+    testCapsLockSync();
     testHeldKeysRepeatReleaseAndMalformed();
     testMouseButtonsAndXButtons();
     testLayoutTranslationMatrix();
