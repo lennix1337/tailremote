@@ -295,6 +295,26 @@ final class ViewerConnection: NSObject, WKScriptMessageHandler {
     }
 }
 
+/// A Disconnect button in the page's toolbar, added here so it works with any host version.
+@MainActor
+enum ViewerDisconnect {
+    static var script: String {
+        """
+        (() => {
+          const bar = document.getElementById('toolbar');
+          if (!bar) return;
+          const button = document.createElement('button');
+          button.id = 'disconnect';
+          button.type = 'button';
+          button.innerHTML = '<svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M8 2v5.5M4.5 4.25a5 5 0 1 0 7 0"/></svg><span class="btnLabel"></span>';
+          button.querySelector('.btnLabel').textContent = '\(AppLanguage.t("viewer.disconnect"))';
+          button.onclick = () => window.close();
+          bar.append(button);
+        })()
+        """
+    }
+}
+
 /// Shows which computer has the keyboard: a border while it is the remote one, and a short notice on each change.
 @MainActor
 final class ViewerControlIndicator: NSView {
@@ -426,6 +446,9 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
         super.init()
         configuration.userContentController.addUserScript(
             WKUserScript(source: ViewerConnection.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+        )
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: ViewerDisconnect.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
         )
         configuration.userContentController.add(
             ViewerConnection { [weak self] in self?.connectionChanged($0) },
@@ -710,6 +733,10 @@ final class ViewerWindowController: NSObject, NSWindowDelegate, WKNavigationDele
             try? await Task.sleep(for: .seconds(2))
             _ = try? await webView?.evaluateJavaScript(Self.displayChangeScript)
         }
+    }
+
+    func webViewDidClose(_ webView: WKWebView) {
+        window.close()
     }
 
     func windowWillClose(_ notification: Notification) {

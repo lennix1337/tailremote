@@ -354,6 +354,25 @@ final class ViewerWindowTests: XCTestCase {
         XCTAssertEqual(reports, [false, true, false])
     }
 
+    func testTheDisconnectButtonClosesTheViewerWindow() async throws {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: ViewerDisconnect.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+        )
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        var closed = false
+        let controller = ViewerWindowController(url: URL(string: "http://127.0.0.1:1/")!, peerName: "PC") { closed = true }
+        let waiter = LoadWaiter()
+        webView.navigationDelegate = waiter
+        webView.uiDelegate = controller
+        webView.loadHTMLString("<nav id=toolbar></nav>", baseURL: URL(string: "https://peer.test:7443/"))
+        await fulfillment(of: [waiter.finished], timeout: 20)
+        _ = try await run("document.querySelector('#toolbar #disconnect').click()", in: webView)
+        for _ in 0..<100 where !closed { try await Task.sleep(nanoseconds: 20_000_000) }
+        XCTAssertTrue(closed)
+    }
+
     func testTheRefreshRateSwitchStillExistsInWebKit() {
         XCTAssertTrue(WKPreferences().allowFullRefreshRate())
     }

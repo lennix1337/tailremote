@@ -45,6 +45,7 @@ extension AppLanguage {
     conn.connectingTo
     conn.failed
     conn.reconnect
+    viewer.disconnect
     control.peer
     control.mac
     menu.local
@@ -127,6 +128,7 @@ extension AppLanguage {
         Connecting to {name}…
         Couldn’t connect to the remote desktop.
         Reconnect
+        Disconnect
         Controlling {name}
         Controlling this Mac
         TailRemote · Local
@@ -207,6 +209,7 @@ extension AppLanguage {
         正在连接到 {name}…
         无法连接到远程桌面。
         重新连接
+        断开连接
         正在控制 {name}
         正在控制此 Mac
         TailRemote · 仅本地
@@ -287,6 +290,7 @@ extension AppLanguage {
         正在連線至 {name}…
         無法連線到遠端桌面。
         重新連線
+        中斷連線
         正在控制 {name}
         正在控制此 Mac
         TailRemote · 僅本機
@@ -367,6 +371,7 @@ extension AppLanguage {
         {name} に接続中…
         リモートデスクトップに接続できませんでした。
         再接続
+        切断
         {name} を操作中
         この Mac を操作中
         TailRemote · ローカル
@@ -447,6 +452,7 @@ extension AppLanguage {
         {name}에 연결 중…
         원격 데스크톱에 연결할 수 없습니다.
         다시 연결
+        연결 끊기
         {name} 제어 중
         이 Mac 제어 중
         TailRemote · 로컬
@@ -527,6 +533,7 @@ extension AppLanguage {
         Verbindung zu {name}…
         Verbindung zum Remote-Desktop fehlgeschlagen.
         Erneut verbinden
+        Trennen
         Steuerung: {name}
         Steuerung: dieser Mac
         TailRemote · Lokal
@@ -607,6 +614,7 @@ extension AppLanguage {
         Connexion à {name}…
         Impossible de se connecter au bureau à distance.
         Se reconnecter
+        Se déconnecter
         Contrôle de {name}
         Contrôle de ce Mac
         TailRemote · Local
@@ -687,6 +695,7 @@ extension AppLanguage {
         Conectando a {name}…
         No se pudo conectar al escritorio remoto.
         Reconectar
+        Desconectar
         Controlando {name}
         Controlando este Mac
         TailRemote · Local
@@ -767,6 +776,7 @@ extension AppLanguage {
         Conectando a {name}…
         Não foi possível conectar à área de trabalho remota.
         Reconectar
+        Desconectar
         Controlando {name}
         Controlando este Mac
         TailRemote · Local
