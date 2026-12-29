@@ -80,12 +80,9 @@ jobs:
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -match '^[vV]?(\d+\.\d+\.\d+)') {
             $version = $Matches[1]
           } else {
-            $cmake = Get-Content -LiteralPath 'windows/CMakeLists.txt' -Raw
-            if ($cmake -match 'set\(TAILREMOTE_VERSION\s+"([^"]+)"') {
-              $version = $Matches[1] -replace '^[vV]', ''
-            } else {
-              $version = '1.1.0'
-            }
+            # The upstream release this fork has merged, so the updater does not offer to replace it with that same release.
+            $release = Select-String -LiteralPath 'CHANGELOG.md' -Pattern '^## v(\d+\.\d+\.\d+)' | Select-Object -First 1
+            $version = $release.Matches[0].Groups[1].Value
           }
           "version=$version" >> $env:GITHUB_OUTPUT
           "cache=$env:RUNNER_TEMP\TailRemoteBuild" >> $env:GITHUB_OUTPUT
