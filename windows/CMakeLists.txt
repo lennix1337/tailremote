@@ -28,6 +28,8 @@ if(MSVC)
   set(_tv_is_mixed_target "$<OR:$<STREQUAL:$<TARGET_PROPERTY:NAME>,media>,$<STREQUAL:$<TARGET_PROPERTY:NAME>,rtc>,$<STREQUAL:$<TARGET_PROPERTY:NAME>,tailrtc>>")
   set(_tv_is_setup_target "$<STREQUAL:$<TARGET_PROPERTY:NAME>,TailRemote.Setup>")
   add_compile_options(
+    # The files of a target at once: msbuild runs targets side by side, but `host` alone held everything after it.
+    $<$<COMPILE_LANGUAGE:C,CXX>:/MP>
     $<$<CONFIG:Release>:/O1>
     $<$<AND:$<CONFIG:Release>,$<NOT:${_tv_is_mixed_target}>>:/Ob0>
     $<$<CONFIG:Release>:/Gy>

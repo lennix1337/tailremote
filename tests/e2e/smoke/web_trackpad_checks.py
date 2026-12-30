@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -11,12 +12,25 @@ from .web_checks import _desktop_status
 from .web_desktop_checks import DIRECT_TOUCH_INIT_SCRIPT
 from .web_harness import close_cdp_target, open_cdp_target
 
+SIZES = [(390, 844), (844, 390), (844, 240)]
+
 
 def run_trackpad_bottom_check(cdp: Any, base_url: str, status_state: dict[str, Any], wait_until: Any) -> None:
     previous = dict(status_state)
     status_state.clear()
     status_state.update(_desktop_status('trackpad-bottom'))
-    target, sid = open_cdp_target(cdp)
+    try:
+        # Every touch and read waits for the page's next frame, so each size has a window of its own and they go side by side.
+        with ThreadPoolExecutor() as pool:
+            for check in [pool.submit(_check_size, cdp, base_url, size, wait_until) for size in SIZES]:
+                check.result()
+    finally:
+        status_state.clear()
+        status_state.update(previous)
+
+
+def _check_size(cdp: Any, base_url: str, size: tuple[int, int], wait_until: Any) -> None:
+    target, sid = open_cdp_target(cdp, new_window=True)
     try:
         cdp.call('Emulation.setTouchEmulationEnabled', {'enabled': True, 'maxTouchPoints': 5}, session_id=sid)
         cdp.call('Emulation.setEmulatedMedia', {'features': [{'name': 'prefers-reduced-motion', 'value': 'reduce'}]}, session_id=sid)
@@ -39,7 +53,7 @@ def run_trackpad_bottom_check(cdp: Any, base_url: str, status_state: dict[str, A
                 viewBottom: s.bottom, viewHeight: s.height, dockTop: d.top, keyboardInset, cursorY: s.top + c.m42};
             })()""", sid)
 
-        for width, height in [(390, 844), (844, 390), (844, 240)]:
+        for width, height in [size]:
             cdp.call('Emulation.setDeviceMetricsOverride', {
                 'width': width, 'height': height, 'deviceScaleFactor': 2, 'mobile': True,
             }, session_id=sid)
@@ -127,6 +141,8 @@ def run_trackpad_bottom_check(cdp: Any, base_url: str, status_state: dict[str, A
                     path.mkdir(parents=True, exist_ok=True)
                     shot = cdp.call('Page.captureScreenshot', {'format': 'png'}, session_id=sid)
                     (path / f'trackpad-{width}x{height}-{visibility}.png').write_bytes(base64.b64decode(shot['data']))
+        if size != SIZES[-1]:
+            return
         cdp.call('Emulation.setDeviceMetricsOverride', {
             'width': 390, 'height': 844, 'deviceScaleFactor': 2, 'mobile': True,
         }, session_id=sid)
@@ -140,5 +156,3 @@ def run_trackpad_bottom_check(cdp: Any, base_url: str, status_state: dict[str, A
         print(f'trackpad rotation: bottom={read()["bottom"]:.2f}px, slack={844 / 3:.2f}px')
     finally:
         close_cdp_target(cdp, target, sid, clear_touch=True)
-        status_state.clear()
-        status_state.update(previous)
