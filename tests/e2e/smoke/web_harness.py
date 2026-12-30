@@ -141,8 +141,8 @@ def launch_chrome(
     raise TimeoutError(f"Timed out waiting for Chrome DevToolsActivePort{_tail_stderr(stderr_file)}")
 
 
-def open_cdp_target(cdp: Any) -> tuple[str, str]:
-    target_id = cdp.call("Target.createTarget", {"url": "about:blank"})["targetId"]
+def open_cdp_target(cdp: Any, *, new_window: bool = False) -> tuple[str, str]:
+    target_id = cdp.call("Target.createTarget", {"url": "about:blank", "newWindow": new_window})["targetId"]
     sid = cdp.call("Target.attachToTarget", {"targetId": target_id, "flatten": True})["sessionId"]
     cdp.call("Target.activateTarget", {"targetId": target_id})
     cdp.call("Page.enable", session_id=sid)
